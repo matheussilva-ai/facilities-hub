@@ -155,13 +155,30 @@
             <span id="calendar-week-indicator-badge" class="text-[9px] bg-appCard border border-appBorder px-2.5 py-1 rounded text-appMuted font-mono font-bold">Semana S2</span>
           </div>
 
-          <div class="flex items-center gap-3 bg-white/[0.03] p-3.5 rounded-xl border border-appBorder/80">
-            <div id="calendar-icon-box" class="w-12 h-12 rounded-xl bg-appBrand/20 border border-appBrand/40 flex flex-col items-center justify-center text-appBrand shrink-0">
-              <i class="fa-regular fa-calendar-check text-xl"></i>
+          <!-- HIGH-CONTRAST DATE NAVIGATOR (DIA ANTERIOR / HOJE / PRÓXIMO DIA) -->
+          <div class="bg-white/[0.04] p-3 rounded-2xl border border-appBorder/90 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="relative-day-pill" class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-appGreen/20 text-appGreen border border-appGreen/40">
+                <span class="w-1.5 h-1.5 rounded-full bg-appGreen animate-pulse"></span> HOJE
+              </span>
+              <button id="back-to-today-btn" onclick="resetToToday()" class="hidden text-[10px] font-extrabold text-appBrand hover:text-appText bg-appBrand/15 hover:bg-appBrand/30 border border-appBrand/40 px-2.5 py-1 rounded-full transition flex items-center gap-1">
+                <i class="fa-solid fa-rotate-left text-[9px]"></i> Voltar p/ Hoje
+              </button>
             </div>
-            <div>
-              <span id="workday-label" class="text-[9px] text-appMuted uppercase tracking-wider block font-bold">DIA DE TRABALHO</span>
-              <span id="date-badge" class="text-xl font-black text-appText tracking-tight block">—</span>
+
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="stepWorkday(-1)" title="Dia útil anterior" class="w-11 h-11 rounded-xl bg-appCard hover:bg-appBorder active:scale-95 border border-appBorder flex items-center justify-center text-appText transition shrink-0">
+                <i class="fa-solid fa-chevron-left text-sm"></i>
+              </button>
+
+              <div class="text-center flex-1 min-w-0 px-1">
+                <span id="date-weekday" class="text-[11px] font-extrabold uppercase tracking-widest text-appBrand block">—</span>
+                <span id="date-badge" class="text-2xl font-black text-appText tracking-tight leading-tight block truncate">—</span>
+              </div>
+
+              <button onclick="stepWorkday(1)" title="Próximo dia útil" class="w-11 h-11 rounded-xl bg-appCard hover:bg-appBorder active:scale-95 border border-appBorder flex items-center justify-center text-appText transition shrink-0">
+                <i class="fa-solid fa-chevron-right text-sm"></i>
+              </button>
             </div>
           </div>
         </div>
@@ -753,20 +770,20 @@
       const tabDerival = document.getElementById('tab-derival');
       const tabGomes = document.getElementById('tab-gomes');
       const activeBanner = document.getElementById('active-user-banner');
-      const calendarIconBox = document.getElementById('calendar-icon-box');
+      const dateWeekday = document.getElementById('date-weekday');
 
       if (name === 'Derival') {
         tabDerival.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 bg-appBrand text-appText glow-active-purple border-2 border-transparent';
         tabGomes.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 text-appMuted hover:text-appText border border-transparent';
         activeBanner.className = 'text-xs font-black text-appBrand bg-appBrand/25 px-3 py-1 rounded-full border border-appBrand/50 uppercase tracking-widest';
         activeBanner.innerHTML = '<i class="fa-solid fa-user-check mr-1.5"></i> ESCALA: DERIVAL';
-        calendarIconBox.className = 'w-12 h-12 rounded-xl bg-appBrand/20 border border-appBrand/40 flex flex-col items-center justify-center text-appBrand shrink-0';
+        if (dateWeekday) dateWeekday.className = 'text-[11px] font-extrabold uppercase tracking-widest text-appBrand block';
       } else {
         tabGomes.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 bg-appGreen text-appText glow-active-green border-2 border-transparent';
         tabDerival.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 text-appMuted hover:text-appText border border-transparent';
         activeBanner.className = 'text-xs font-black text-appGreen bg-appGreen/20 px-3 py-1 rounded-full border border-appGreen/30 uppercase tracking-widest';
         activeBanner.innerHTML = '<i class="fa-solid fa-user-check mr-1.5"></i> ESCALA: GOMES';
-        calendarIconBox.className = 'w-12 h-12 rounded-xl bg-appGreen/20 border border-appGreen/40 flex flex-col items-center justify-center text-appGreen shrink-0';
+        if (dateWeekday) dateWeekday.className = 'text-[11px] font-extrabold uppercase tracking-widest text-appGreen block';
       }
 
       updateUI();
@@ -798,6 +815,64 @@
       changeSimulatedDate(getTodayYMD());
     }
 
+    function stepWorkday(delta) {
+      let d = addDays(parseYMD(activeDate), delta);
+      while (d.getDay() === 0 || d.getDay() === 6) {
+        d = addDays(d, delta);
+      }
+      activeDate = formatYMD(d);
+      weekendRedirect = false;
+      updateUI();
+    }
+
+    function getRelativeDayInfo(selectedYMD) {
+      const todayReal = getTodayYMD();
+      const todayNorm = normalizeWorkday(todayReal);
+      const selDate = parseYMD(selectedYMD);
+      const realDate = parseYMD(todayReal);
+      const diffDays = Math.round((selDate.getTime() - realDate.getTime()) / 86400000);
+
+      if (selectedYMD === todayReal) {
+        return {
+          text: 'HOJE',
+          cls: 'inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-appGreen/20 text-appGreen border border-appGreen/40',
+          dot: '<span class="w-1.5 h-1.5 rounded-full bg-appGreen animate-pulse"></span>',
+          showBackBtn: false
+        };
+      }
+      if (weekendRedirect && selectedYMD === todayNorm.dateStr) {
+        return {
+          text: 'PRÓXIMO DIA ÚTIL',
+          cls: 'inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-appYellow/20 text-appYellow border border-appYellow/40',
+          dot: '<i class="fa-regular fa-calendar text-[9px]"></i>',
+          showBackBtn: false
+        };
+      }
+      if (diffDays === 1) {
+        return {
+          text: 'AMANHÃ',
+          cls: 'inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/40',
+          dot: '<i class="fa-solid fa-forward-step text-[9px]"></i>',
+          showBackBtn: true
+        };
+      }
+      if (diffDays === -1) {
+        return {
+          text: 'ONTEM',
+          cls: 'inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/10 text-appMuted border border-appBorder',
+          dot: '<i class="fa-solid fa-backward-step text-[9px]"></i>',
+          showBackBtn: true
+        };
+      }
+      const label = diffDays > 0 ? `EM ${diffDays} DIAS` : `HÁ ${Math.abs(diffDays)} DIAS`;
+      return {
+        text: label,
+        cls: 'inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-appBrand/20 text-appBrand border border-appBrand/40',
+        dot: '<i class="fa-regular fa-calendar-days text-[9px]"></i>',
+        showBackBtn: true
+      };
+    }
+
     function renderUnitInfoBlocks(clinicName) {
       const container = document.getElementById('unit-info-block');
       if (!cgInfoLoaded) {
@@ -820,10 +895,7 @@
         const wazeUrl = `https://waze.com/ul?q=${encoded}&navigate=yes`;
         const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
 
-        const extraDetails = [];
-        if (info && info.horario) extraDetails.push(`<b>Funcionamento:</b> ${escapeHtml(info.horario)}`);
-        if (info && info.estacionamento) extraDetails.push(`<b>Estacionamento:</b> ${escapeHtml(info.estacionamento)}`);
-        if (info && info.gerentePredial) extraDetails.push(`<b>Gerente Predial:</b> ${escapeHtml(info.gerentePredial)}`);
+
 
         const divider = idx > 0 ? 'pt-4 border-t border-appBorder/60' : '';
         const titleTag = multiple
@@ -843,17 +915,7 @@
               </div>
             </div>
 
-            ${extraDetails.length ? `
-              <div class="flex items-start gap-3 bg-appSurface/80 p-3 rounded-xl border border-appBorder/70">
-                <div class="mt-0.5 w-6 h-6 rounded-md bg-appYellow/10 flex items-center justify-center border border-appYellow/20 shrink-0">
-                  <i class="fa-solid fa-circle-info text-appYellow text-xs"></i>
-                </div>
-                <div class="flex-1">
-                  <span class="text-[9px] text-appYellow uppercase tracking-widest font-bold block">Informações da Unidade</span>
-                  <div class="text-xs text-appMuted leading-relaxed mt-1 space-y-1">${extraDetails.join('<br>')}</div>
-                </div>
-              </div>
-            ` : ''}
+
 
             <div class="grid grid-cols-2 gap-2 pt-1">
               <button onclick="copyText('${addr.replace(/'/g, "\\'").replace(/\n/g, ' ')}')" class="bg-appCard hover:bg-appBorder text-appText py-3 px-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-2">
@@ -881,12 +943,22 @@
       const techInfo = PATTERN_DATA[activeTechnician];
       const clinicName = techInfo[weekType][dayKey];
 
+      const dayNames = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+      const dd = String(dateObj.getDate()).padStart(2, '0');
+      const monthName = MONTHS_PT[dateObj.getMonth()];
+
       document.getElementById('date-simulator-input').value = activeDate;
-      document.getElementById('date-badge').innerText = formatFullDatePt(dateObj);
+      document.getElementById('date-weekday').innerText = dayNames[dateObj.getDay()];
+      document.getElementById('date-badge').innerText = `${dd} de ${monthName}`;
       document.getElementById('calendar-week-indicator').innerText = `Semana ${weekType}`;
       document.getElementById('calendar-week-indicator-badge').innerText = `Semana ${weekType}`;
-      document.getElementById('workday-label').innerText = weekendRedirect ? 'PRÓXIMO DIA ÚTIL' : 'DIA DE TRABALHO';
       document.getElementById('weekend-notice').classList.toggle('hidden', !weekendRedirect);
+
+      const rel = getRelativeDayInfo(activeDate);
+      const pill = document.getElementById('relative-day-pill');
+      pill.className = rel.cls;
+      pill.innerHTML = `${rel.dot} ${rel.text}`;
+      document.getElementById('back-to-today-btn').classList.toggle('hidden', !rel.showBackBtn);
 
       const destinationTitle = document.getElementById('destination-title');
       const shiftHoursBadge = document.getElementById('shift-hours-badge');
