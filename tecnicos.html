@@ -510,7 +510,7 @@
     // =========================================================================
     // ESTADO DA APLICAÇÃO
     // =========================================================================
-    let PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
+    const PATTERN_DATA = DEFAULT_PATTERN;
     let OVERRIDES_MAP = {}; // chave: 'YYYY-MM-DD|Derival' => { clinic: '', text: '' }
     let CG_INFO_LIST = [];
     let cgInfoLoaded = false;
@@ -538,10 +538,7 @@
     }
 
     function loadCaches() {
-      try {
-        const cachedPattern = localStorage.getItem('genial_pattern_cache_v5');
-        if (cachedPattern) PATTERN_DATA = JSON.parse(cachedPattern);
-      } catch (e) {}
+
       try {
         const cachedOv = localStorage.getItem('genial_overrides_cache_v1');
         if (cachedOv) OVERRIDES_MAP = JSON.parse(cachedOv);
@@ -579,29 +576,18 @@
         const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
         const json = await res.json();
 
-        if (json.status === 'ok' && Array.isArray(json.rows)) {
-          json.rows.forEach(row => {
-            const week = row.week;
-            const day = row.day;
-            const tech = row.tech;
-            if (PATTERN_DATA[tech] && PATTERN_DATA[tech][week] && day in PATTERN_DATA[tech][week]) {
-              PATTERN_DATA[tech][week][day] = row.clinic;
+        if (json.status === 'ok') {
+          const sourceList = Array.isArray(json.overrides) ? json.overrides : (Array.isArray(json.notes) ? json.notes : []);
+          const freshOv = {};
+          sourceList.forEach(item => {
+            const clinic = (item.clinic || '').trim();
+            const text = (item.text || '').trim();
+            if (item.date && item.tech && (clinic || text)) {
+              freshOv[`${item.date}|${item.tech}`] = { clinic, text };
             }
           });
-          const sourceList = Array.isArray(json.overrides) ? json.overrides : (Array.isArray(json.notes) ? json.notes : null);
-          if (sourceList) {
-            const freshOv = {};
-            sourceList.forEach(item => {
-              const clinic = (item.clinic || '').trim();
-              const text = (item.text || '').trim();
-              if (item.date && item.tech && (clinic || text)) {
-                freshOv[`${item.date}|${item.tech}`] = { clinic, text };
-              }
-            });
-            OVERRIDES_MAP = freshOv;
-            localStorage.setItem('genial_overrides_cache_v1', JSON.stringify(OVERRIDES_MAP));
-          }
-          localStorage.setItem('genial_pattern_cache_v5', JSON.stringify(PATTERN_DATA));
+          OVERRIDES_MAP = freshOv;
+          localStorage.setItem('genial_overrides_cache_v1', JSON.stringify(OVERRIDES_MAP));
           if (viewMode === 'manager') {
             renderManagerNotesList();
           } else {
