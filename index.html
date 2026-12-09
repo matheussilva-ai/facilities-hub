@@ -360,7 +360,7 @@ footer{padding:24px 0 0;border-top:1px solid var(--b1);display:flex;align-items:
     <div style="position:relative;z-index:1;background:var(--s1);border:1px solid rgba(110,105,173,.3);border-radius:20px;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.6);animation:modalIn .2s cubic-bezier(.4,0,.2,1);">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--b1);flex-shrink:0;">
         <div>
-          <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--tx);">Editar Escala de Técnicos</div>
+          <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--tx);">Alteração Pontual da Escala</div>
           <div style="font-size:11px;color:var(--tm);margin-top:3px;">Sincronizado em tempo real com a planilha e o celular de Derival e Gomes</div>
         </div>
         <button onclick="fecharEscalaModal()" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--b1);background:var(--s3);color:var(--tx);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:inherit;">✕</button>
@@ -368,10 +368,7 @@ footer{padding:24px 0 0;border-top:1px solid var(--b1);display:flex;align-items:
       <div id="escalaModalBody" style="overflow-y:auto;padding:18px 24px;flex:1;display:flex;flex-direction:column;gap:16px;"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 24px;border-top:1px solid var(--b1);background:var(--s0);border-radius:0 0 20px 20px;flex-shrink:0;">
         <a href="https://docs.google.com/spreadsheets/d/1dtHIamz6iZxqgYqtESlmG3EdIahhd5mWFoASxb-f6ZQ/edit" target="_blank" style="font-size:11px;color:var(--t1);text-decoration:none;font-weight:600;">📊 Abrir Planilha ↗</a>
-        <div style="display:flex;gap:8px;">
-          <button onclick="fecharEscalaModal()" style="padding:8px 14px;border-radius:10px;border:1px solid var(--b1);background:var(--s2);color:var(--tm);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Cancelar</button>
-          <button id="escalaSaveBtn" onclick="salvarEscalaNaPlanilha()" style="padding:8px 18px;border-radius:10px;border:none;background:var(--v);color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">💾 Salvar na Planilha</button>
-        </div>
+        <button onclick="fecharEscalaModal()" style="padding:8px 18px;border-radius:10px;border:1px solid var(--b1);background:var(--s2);color:var(--tx);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Fechar</button>
       </div>
     </div>
   </div>
@@ -414,9 +411,9 @@ let SCHEDULE = (function(){
   return JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
 })();
 
-let ESCALA_NOTES = (function(){
+let ESCALA_OVERRIDES = (function(){
   try {
-    const cached = localStorage.getItem('hub_escala_notes_v1');
+    const cached = localStorage.getItem('hub_escala_overrides_v1');
     if (cached) return JSON.parse(cached);
   } catch(e){}
   return {};
@@ -425,8 +422,28 @@ let ESCALA_NOTES = (function(){
 function escYMD(d){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
-function getEscalaNote(dateYMD, techName){
-  return ESCALA_NOTES[dateYMD+'|'+techName] || '';
+function escParseYMD(ymd){
+  const p=ymd.split('-').map(Number);
+  return new Date(p[0],p[1]-1,p[2],12,0,0);
+}
+function getEscalaOverride(dateYMD, techName){
+  return ESCALA_OVERRIDES[dateYMD+'|'+techName] || null;
+}
+function getBaseClinicHub(dateObj, techKey){
+  const wNum=weekType(dateObj);
+  const idx=dateObj.getDay()-1;
+  if(idx<0||idx>4) return '';
+  return SCHEDULE[wNum][techKey].dias[idx] || '';
+}
+function getEffectiveHubDay(dateObj, techKey){
+  const techName=techKey==='romario'?'Derival':'Gomes';
+  const baseClinic=getBaseClinicHub(dateObj, techKey);
+  const ov=getEscalaOverride(escYMD(dateObj), techName);
+  const customClinic=ov&&ov.clinic?ov.clinic:'';
+  const clinic=customClinic||baseClinic;
+  const isOverridden=!!(customClinic&&customClinic!==baseClinic);
+  const text=ov&&ov.text?ov.text:'';
+  return {clinic,baseClinic,isOverridden,text};
 }
 function escHtmlSafe(s){
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -470,23 +487,26 @@ function buildWeekDetail(wtype, monday){
     html+='<div><div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">';
     html+='<span style="font-size:12px;font-weight:700;color:'+colors[tech]+'">'+names[tech]+'</span>';
     html+='<span style="font-size:10px;color:var(--tm)">'+info.horario+'</span></div><div style="display:grid;gap:2px;">';
-    info.dias.forEach((local,i)=>{
-      const isFlex=local==='Dia flex';
+    info.dias.forEach((baseLocal,i)=>{
       let dataStr='';
-      if(monday){
-        const d=new Date(monday.getTime()+i*86400000);
-        dataStr=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-      }
+      let local=baseLocal;
+      let isOverridden=false;
       let noteForDay='';
       if(monday){
         const dObj=new Date(monday.getTime()+i*86400000);
-        noteForDay=getEscalaNote(escYMD(dObj), names[tech]);
+        dataStr=String(dObj.getDate()).padStart(2,'0')+'/'+String(dObj.getMonth()+1).padStart(2,'0');
+        const eff=getEffectiveHubDay(dObj, tech);
+        local=eff.clinic||baseLocal;
+        isOverridden=eff.isOverridden;
+        noteForDay=eff.text;
       }
+      const isFlex=local==='Dia flex';
+      const ovBadge=isOverridden?'<span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(255,184,48,.14);color:var(--yellow);border:1px solid rgba(255,184,48,.3);margin-left:4px;">⚡ pontual</span>':'';
       html+='<div style="display:flex;flex-direction:column;gap:2px;font-size:11px;padding:2px 4px;border-radius:4px;">';
-      html+='<div style="display:flex;align-items:center;gap:8px;">';
+      html+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
       html+='<span style="font-weight:700;color:var(--td);min-width:26px">'+DAYS_SHORT[i]+'</span>';
       if(dataStr) html+='<span style="font-size:10px;color:var(--td);min-width:34px;font-family:\'JetBrains Mono\',monospace;">'+dataStr+'</span>';
-      html+='<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+'">'+local+'</span>';
+      html+='<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+'">'+local+'</span>'+ovBadge;
       html+='</div>';
       if(noteForDay) html+='<div style="font-size:10px;color:var(--yellow);padding-left:68px;line-height:1.35;">📌 '+escHtmlSafe(noteForDay)+'</div>';
       html+='</div>';
@@ -506,7 +526,7 @@ function initSchedule(){
     const isWeekend=todayIdx<0||todayIdx>4;const dataFmt=String(today.getDate()).padStart(2,'0')+'/'+MONTHS_PT[today.getMonth()];
     if(isWeekend){tecContent.innerHTML='<span style="font-size:11px;color:var(--tm);">Fim de semana 🏖️</span>';}
     else{
-      const s2=SCHEDULE[wtype];const locR=s2.romario.dias[todayIdx];const locG=s2.roger.dias[todayIdx];
+      const locR=getEffectiveHubDay(today,'romario').clinic;const locG=getEffectiveHubDay(today,'roger').clinic;
       tecContent.innerHTML='<div style="font-size:10px;color:var(--tm);font-weight:600;">'+DAYS_PT[todayIdx]+' '+dataFmt+'</div>'+
         '<div style="display:flex;gap:10px;">'+
         '<span style="font-size:11px;font-weight:600;"><span style="color:var(--v1);">Derival</span> <span style="color:var(--tx);opacity:.85;">'+locR+'</span></span>'+
@@ -524,15 +544,16 @@ function initSchedule(){
   if(isWeekday){
     ['romario','roger'].forEach((tech,ti)=>{
       const color=tech==='romario'?'var(--v1)':'var(--t1)';const name=tech==='romario'?'Derival':'Gomes';
-      const local=s[tech].dias[todayIdx];const isFlex=local==='Dia flex';
-      const todayNote=getEscalaNote(escYMD(today), name);
+      const eff=getEffectiveHubDay(today, tech);
+      const local=eff.clinic;const isFlex=local==='Dia flex';
+      const ovTag=eff.isOverridden?'<span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(255,184,48,.14);color:var(--yellow);border:1px solid rgba(255,184,48,.3);margin-right:6px;">⚡ pontual</span>':'';
       const row=document.createElement('div');
       row.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:12px;'+(ti>0?'margin-top:8px;padding-top:8px;border-top:1px solid rgba(110,105,173,.12);':'');
-      row.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;">'
+      row.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">'
         +'<span style="font-weight:700;color:'+color+'">'+name+'</span>'
-        +'<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+';font-weight:500;">'+local+'</span>'
+        +'<span style="display:flex;align-items:center;">'+ovTag+'<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+';font-weight:500;">'+local+'</span></span>'
         +'</div>'
-        +(todayNote?'<div style="font-size:11px;color:var(--yellow);background:rgba(255,184,48,.08);border:1px solid rgba(255,184,48,.22);border-radius:7px;padding:5px 8px;line-height:1.4;">📌 '+escHtmlSafe(todayNote)+'</div>':'');
+        +(eff.text?'<div style="font-size:11px;color:var(--yellow);background:rgba(255,184,48,.08);border:1px solid rgba(255,184,48,.22);border-radius:7px;padding:5px 8px;line-height:1.4;">📌 '+escHtmlSafe(eff.text)+'</div>':'');
       sched.appendChild(row);
     });
   } else {
@@ -591,11 +612,16 @@ async function loadEscalaFromSheet(manual){
           SCHEDULE[wNum][techKey].dias[dayIdx]=r.clinic;
         }
       });
-      if(Array.isArray(json.notes)){
+      const srcOv = Array.isArray(json.overrides) ? json.overrides : (Array.isArray(json.notes) ? json.notes : null);
+      if(srcOv){
         const fresh={};
-        json.notes.forEach(n=>{ if(n.date&&n.tech&&n.text) fresh[n.date+'|'+n.tech]=n.text; });
-        ESCALA_NOTES=fresh;
-        try{ localStorage.setItem('hub_escala_notes_v1', JSON.stringify(ESCALA_NOTES)); }catch(e){}
+        srcOv.forEach(n=>{
+          const c=(n.clinic||'').trim();
+          const tx=(n.text||'').trim();
+          if(n.date&&n.tech&&(c||tx)) fresh[n.date+'|'+n.tech]={clinic:c,text:tx};
+        });
+        ESCALA_OVERRIDES=fresh;
+        try{ localStorage.setItem('hub_escala_overrides_v1', JSON.stringify(ESCALA_OVERRIDES)); }catch(e){}
       }
       try{ localStorage.setItem('hub_escala_cache_v4', JSON.stringify(SCHEDULE)); }catch(e){}
       initSchedule();
@@ -613,46 +639,39 @@ async function loadEscalaFromSheet(manual){
 
 function abrirEscalaModal(){
   const body=document.getElementById('escalaModalBody');
-  const buildBlock=(wNum, label, badgeColor)=>{
-    let rowsHtml='';
-    DAYS_SHORT.forEach((dia, idx)=>{
-      const opts=(val)=>ESCALA_CLINICS.map(c=>'<option value="'+c+'"'+(c===val?' selected':'')+'>'+c+'</option>').join('');
-      const selStyle='background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:6px 8px;font-size:11px;font-family:inherit;width:100%;outline:none;';
-      rowsHtml+='<div style="display:grid;grid-template-columns:46px 1fr 1fr;gap:8px;align-items:center;">'
-        +'<span style="font-size:11px;font-weight:700;color:var(--tm);">'+dia+'</span>'
-        +'<select id="esc-edit-'+wNum+'-romario-'+idx+'" style="'+selStyle+'">'+opts(SCHEDULE[wNum].romario.dias[idx])+'</select>'
-        +'<select id="esc-edit-'+wNum+'-roger-'+idx+'" style="'+selStyle+'">'+opts(SCHEDULE[wNum].roger.dias[idx])+'</select>'
-        +'</div>';
-    });
-    return '<div style="background:rgba(255,255,255,.02);border:1px solid var(--b1);border-radius:12px;padding:14px;">'
-      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-        +'<span style="font-size:12px;font-weight:800;color:'+badgeColor+';">'+label+'</span>'
-        +'<span style="font-size:10px;color:var(--td);">Derival (esq.) · Gomes (dir.)</span>'
-      +'</div>'
-      +'<div style="display:grid;gap:7px;">'+rowsHtml+'</div>'
-      +'</div>';
-  };
   const todayYMD = escYMD(new Date());
-  const noteBlock = '<div style="background:rgba(255,184,48,.06);border:1px solid rgba(255,184,48,.28);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;">'
-      +'<span style="font-size:12px;font-weight:800;color:var(--yellow);">📌 Observação Pontual (por data)</span>'
-      +'<span style="font-size:10px;color:var(--tm);">Aparece só naquela data</span>'
+  const pontualBlock = '<div style="background:rgba(255,184,48,.06);border:1.5px solid rgba(255,184,48,.35);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">'
+      +'<span style="font-size:13px;font-weight:800;color:var(--yellow);">⚡ Alteração Pontual (somente nesta data)</span>'
+      +'<span style="font-size:10px;color:var(--tm);">Não altera outras semanas</span>'
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
-      +'<input id="hub-note-date" type="date" value="'+todayYMD+'" onchange="hubLoadNoteIntoForm()" style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;"/>'
-      +'<select id="hub-note-tech" onchange="hubLoadNoteIntoForm()" style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;">'
+      +'<div><div style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--tm);margin-bottom:4px;">Data</div>'
+      +'<input id="hub-note-date" type="date" value="'+todayYMD+'" onchange="hubLoadNoteIntoForm()" style="width:100%;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;"/></div>'
+      +'<div><div style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--tm);margin-bottom:4px;">Técnico</div>'
+      +'<select id="hub-note-tech" onchange="hubLoadNoteIntoForm()" style="width:100%;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;">'
         +'<option value="Derival">Derival</option><option value="Gomes">Gomes</option>'
-      +'</select>'
+      +'</select></div>'
     +'</div>'
-    +'<textarea id="hub-note-text" rows="2" placeholder="Ex: Acompanhar instalação das persianas / motivo da troca..." style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:8px 10px;font-size:11px;font-family:inherit;outline:none;resize:vertical;"></textarea>'
+    +'<div>'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">'
+        +'<span style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--tm);">Unidade nesta data</span>'
+        +'<span id="hub-base-hint" style="font-size:10px;color:var(--tm);font-family:\'JetBrains Mono\',monospace;">Base: —</span>'
+      +'</div>'
+      +'<select id="hub-note-clinic" style="width:100%;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;"></select>'
+    +'</div>'
+    +'<div>'
+      +'<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--tm);margin-bottom:4px;">Observação / Motivo da mudança</div>'
+      +'<textarea id="hub-note-text" rows="2" placeholder="Ex: Acompanhar instalação das persianas na CG Tatuapé..." style="width:100%;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:8px 10px;font-size:11px;font-family:inherit;outline:none;resize:vertical;"></textarea>'
+    +'</div>'
     +'<div style="display:flex;gap:8px;">'
-      +'<button id="hubNoteSaveBtn" onclick="hubSalvarObservacao()" style="flex:1;padding:7px 12px;border-radius:8px;border:none;background:var(--yellow);color:#05050F;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;">💾 Salvar recado da data</button>'
-      +'<button onclick="hubRemoverObservacao()" title="Remover recado desta data" style="padding:7px 11px;border-radius:8px;border:1px solid rgba(255,107,107,.35);background:rgba(255,107,107,.1);color:var(--red);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">🗑</button>'
+      +'<button id="hubNoteSaveBtn" onclick="hubSalvarObservacao()" style="flex:1;padding:9px 12px;border-radius:9px;border:none;background:var(--yellow);color:#05050F;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">💾 Salvar alteração da data</button>'
+      +'<button onclick="hubRemoverObservacao()" title="Voltar para a escala base nesta data" style="padding:9px 12px;border-radius:9px;border:1px solid rgba(255,107,107,.35);background:rgba(255,107,107,.1);color:var(--red);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">🗑</button>'
     +'</div>'
-    +'<div id="hubActiveNotesList" style="display:flex;flex-direction:column;gap:5px;"></div>'
+    +'<div id="hubActiveNotesList" style="display:flex;flex-direction:column;gap:5px;padding-top:4px;"></div>'
     +'</div>';
 
-  body.innerHTML=noteBlock+buildBlock(2,'Semana 2 (S2)','var(--t1)')+buildBlock(1,'Semana 1 (S1)','var(--v1)');
+  body.innerHTML=pontualBlock;
   hubLoadNoteIntoForm();
   hubRenderNotesList();
   document.getElementById('escalaModal').style.display='flex';
@@ -662,30 +681,45 @@ function abrirEscalaModal(){
 function hubLoadNoteIntoForm(){
   const d=document.getElementById('hub-note-date')?.value;
   const t=document.getElementById('hub-note-tech')?.value;
+  const sel=document.getElementById('hub-note-clinic');
+  const hint=document.getElementById('hub-base-hint');
   const tx=document.getElementById('hub-note-text');
-  if(tx && d && t) tx.value=getEscalaNote(d,t);
+  if(!d||!t||!sel||!tx) return;
+
+  const techKey=t==='Derival'?'romario':'roger';
+  const dObj=escParseYMD(d);
+  const baseClinic=getBaseClinicHub(dObj, techKey) || 'Fim de semana';
+  const ov=getEscalaOverride(d, t);
+  const selectedClinic=ov&&ov.clinic?ov.clinic:'';
+
+  if(hint) hint.textContent='Base: '+baseClinic;
+  sel.innerHTML='<option value="">Manter escala base ('+escHtmlSafe(baseClinic)+')</option>'+
+    ESCALA_CLINICS.map(c=>'<option value="'+c+'"'+(c===selectedClinic?' selected':'')+'>'+c+'</option>').join('');
+  tx.value=ov&&ov.text?ov.text:'';
 }
 
 function hubRenderNotesList(){
   const el=document.getElementById('hubActiveNotesList');
   if(!el) return;
   const todayYMD=escYMD(new Date());
-  const items=Object.entries(ESCALA_NOTES)
-    .map(([k,text])=>{ const p=k.split('|'); return {date:p[0],tech:p[1],text}; })
-    .filter(x=>x.date>=todayYMD && x.text)
+  const items=Object.entries(ESCALA_OVERRIDES)
+    .map(([k,val])=>{ const p=k.split('|'); return {date:p[0],tech:p[1],clinic:val.clinic||'',text:val.text||''}; })
+    .filter(x=>x.date>=todayYMD && (x.clinic||x.text))
     .sort((a,b)=>a.date.localeCompare(b.date));
   if(!items.length){
-    el.innerHTML='<div style="font-size:10px;color:var(--td);text-align:center;">Nenhum recado ativo para hoje ou próximos dias.</div>';
+    el.innerHTML='<div style="font-size:10px;color:var(--td);text-align:center;">Nenhuma alteração pontual ativa para hoje ou próximos dias.</div>';
     return;
   }
-  el.innerHTML='<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--td);margin-top:2px;">Recados ativos</div>'+
+  el.innerHTML='<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--td);margin-top:2px;">Alterações pontuais ativas</div>'+
     items.map(it=>{
       const p=it.date.split('-');
       const dFmt=p[2]+'/'+p[1];
-      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:6px 9px;font-size:11px;">'
+      const cTag=it.clinic?' <span style="color:var(--green);font-weight:700;">→ '+escHtmlSafe(it.clinic)+'</span>':'';
+      const tLine=it.text?'<div style="color:var(--tx);margin-top:2px;">📌 '+escHtmlSafe(it.text)+'</div>':'';
+      return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:7px 9px;font-size:11px;">'
         +'<div style="flex:1;min-width:0;cursor:pointer;" onclick="hubPickNote(\''+it.date+'\',\''+it.tech+'\')">'
-          +'<b style="color:var(--yellow);">'+dFmt+'</b> <span style="color:var(--tm);">· '+escHtmlSafe(it.tech)+':</span> '
-          +'<span style="color:var(--tx);">'+escHtmlSafe(it.text)+'</span>'
+          +'<div><b style="color:var(--yellow);">'+dFmt+'</b> <span style="color:var(--tm);">· '+escHtmlSafe(it.tech)+'</span>'+cTag+'</div>'
+          +tLine
         +'</div>'
         +'<button onclick="hubQuickDeleteNote(\''+it.date+'\',\''+it.tech+'\')" style="background:none;border:none;color:var(--tm);cursor:pointer;font-size:12px;padding:0 4px;" title="Remover">✕</button>'
         +'</div>';
@@ -700,12 +734,13 @@ function hubPickNote(dateStr, tech){
   hubLoadNoteIntoForm();
 }
 
-async function hubPushNote(dateStr, tech, text){
-  const clean=(text||'').trim();
+async function hubPushOverride(dateStr, tech, clinic, text){
+  const cleanClinic=(clinic||'').trim();
+  const cleanText=(text||'').trim();
   const key=dateStr+'|'+tech;
-  if(clean) ESCALA_NOTES[key]=clean;
-  else delete ESCALA_NOTES[key];
-  try{ localStorage.setItem('hub_escala_notes_v1', JSON.stringify(ESCALA_NOTES)); }catch(e){}
+  if(cleanClinic||cleanText) ESCALA_OVERRIDES[key]={clinic:cleanClinic,text:cleanText};
+  else delete ESCALA_OVERRIDES[key];
+  try{ localStorage.setItem('hub_escala_overrides_v1', JSON.stringify(ESCALA_OVERRIDES)); }catch(e){}
   initSchedule();
   hubRenderNotesList();
 
@@ -716,15 +751,15 @@ async function hubPushNote(dateStr, tech, text){
     const res=await fetch(ESCALA_GAS_URL,{
       method:'POST',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'saveNote',note:{date:dateStr,tech:tech,text:clean}})
+      body:JSON.stringify({action:'saveOverride',override:{date:dateStr,tech:tech,clinic:cleanClinic,text:cleanText}})
     });
     const json=await res.json();
-    if(json.status!=='ok') throw new Error(json.message||'Erro ao gravar observação');
+    if(json.status!=='ok') throw new Error(json.message||'Erro ao gravar alteração');
     const now=new Date();
     const st=document.getElementById('escalaSyncStatus');
     if(st) st.innerHTML='<span style="color:var(--green);">· salvo '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'</span>';
   }catch(e){
-    alert('Erro ao salvar observação na planilha: '+e.message);
+    alert('Erro ao salvar na planilha: '+e.message);
   }finally{
     if(btn){ btn.disabled=false; btn.textContent=orig; }
   }
@@ -733,70 +768,31 @@ async function hubPushNote(dateStr, tech, text){
 async function hubSalvarObservacao(){
   const d=document.getElementById('hub-note-date')?.value;
   const t=document.getElementById('hub-note-tech')?.value;
+  const c=document.getElementById('hub-note-clinic')?.value||'';
   const tx=document.getElementById('hub-note-text')?.value||'';
   if(!d){ alert('Selecione uma data.'); return; }
-  await hubPushNote(d,t,tx);
+  await hubPushOverride(d,t,c,tx);
 }
 
 async function hubRemoverObservacao(){
   const d=document.getElementById('hub-note-date')?.value;
   const t=document.getElementById('hub-note-tech')?.value;
   if(!d) return;
+  const sel=document.getElementById('hub-note-clinic');
   const tx=document.getElementById('hub-note-text');
+  if(sel) sel.value='';
   if(tx) tx.value='';
-  await hubPushNote(d,t,'');
+  await hubPushOverride(d,t,'','');
 }
 
 async function hubQuickDeleteNote(dateStr, tech){
-  await hubPushNote(dateStr, tech, '');
+  await hubPushOverride(dateStr, tech, '', '');
   hubLoadNoteIntoForm();
 }
 
 function fecharEscalaModal(){
   document.getElementById('escalaModal').style.display='none';
   document.body.style.overflow='';
-}
-
-async function salvarEscalaNaPlanilha(){
-  const btn=document.getElementById('escalaSaveBtn');
-  const orig=btn.textContent;
-  btn.disabled=true;
-  btn.textContent='⏳ Salvando...';
-
-  const rows=[];
-  [2,1].forEach(wNum=>{
-    const wStr='S'+wNum;
-    DAYS_SHORT.forEach((dia,idx)=>{
-      const dVal=document.getElementById('esc-edit-'+wNum+'-romario-'+idx).value;
-      const gVal=document.getElementById('esc-edit-'+wNum+'-roger-'+idx).value;
-      SCHEDULE[wNum].romario.dias[idx]=dVal;
-      SCHEDULE[wNum].roger.dias[idx]=gVal;
-      rows.push({week:wStr,day:dia,tech:'Derival',clinic:dVal});
-      rows.push({week:wStr,day:dia,tech:'Gomes',clinic:gVal});
-    });
-  });
-
-  try{ localStorage.setItem('hub_escala_cache_v4', JSON.stringify(SCHEDULE)); }catch(e){}
-  initSchedule();
-
-  try{
-    const res=await fetch(ESCALA_GAS_URL,{
-      method:'POST',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({rows})
-    });
-    const json=await res.json();
-    if(json.status!=='ok') throw new Error(json.message||'Erro ao gravar');
-    const now=new Date();
-    const st=document.getElementById('escalaSyncStatus');
-    if(st) st.innerHTML='<span style="color:var(--green);">· salvo '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'</span>';
-    fecharEscalaModal();
-  }catch(e){
-    alert('Erro ao salvar na planilha: '+e.message);
-  }finally{
-    btn.disabled=false;
-    btn.textContent=orig;
-  }
 }
 
 initSchedule();
