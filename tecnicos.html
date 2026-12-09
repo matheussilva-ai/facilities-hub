@@ -96,7 +96,7 @@
       </div>
 
       <div class="flex items-center gap-1.5">
-        <button id="sync-btn" onclick="syncFromSheet(true)" title="Atualizar da planilha" class="w-8 h-8 rounded-lg bg-appCard border border-appBorder flex items-center justify-center text-appMuted hover:text-appText transition">
+        <button id="sync-btn" onclick="syncAll(true)" title="Atualizar escala e endereços" class="w-8 h-8 rounded-lg bg-appCard border border-appBorder flex items-center justify-center text-appMuted hover:text-appText transition">
           <i id="sync-icon" class="fa-solid fa-rotate text-xs"></i>
         </button>
         <button id="toggle-view-btn" onclick="toggleViewMode()" class="px-2.5 py-1.5 rounded-lg bg-appCard border border-appBorder text-[10px] font-extrabold text-appText hover:border-appBrand transition flex items-center gap-1">
@@ -111,7 +111,7 @@
 
     <!-- SYNC STATUS BAR -->
     <div id="sync-status-bar" class="px-4 py-1.5 bg-appCard/60 border-b border-appBorder/60 flex items-center justify-between text-[10px] text-appMuted">
-      <span id="sync-status-text"><i class="fa-solid fa-circle-notch fa-spin mr-1 text-appBrand"></i> Carregando escala...</span>
+      <span id="sync-status-text"><i class="fa-solid fa-circle-notch fa-spin mr-1 text-appBrand"></i> Carregando escala e endereços...</span>
       <span id="sync-last-update" class="font-mono opacity-75"></span>
     </div>
 
@@ -137,7 +137,7 @@
         </button>
       </div>
 
-      <!-- WEEKEND NOTICE (Only shown when real today or selected date is Sat/Sun) -->
+      <!-- WEEKEND NOTICE -->
       <div id="weekend-notice" class="hidden bg-appYellow/10 border border-appYellow/30 text-appYellow px-3.5 py-2.5 rounded-xl text-[11px] font-semibold flex items-center gap-2">
         <i class="fa-solid fa-mug-hot"></i>
         <span id="weekend-notice-text">Fim de semana! Exibindo o destino da próxima segunda-feira.</span>
@@ -169,7 +169,7 @@
         <!-- BIG DESTINATION TITLE -->
         <div class="text-center py-6">
           <span class="text-[10px] text-appMuted uppercase tracking-widest font-mono block">SUA UNIDADE DO DIA</span>
-          <h2 id="destination-title" class="text-4xl font-black tracking-tight text-appText mt-1 flex items-center justify-center gap-2 text-transparent bg-clip-text bg-gradient-to-r from-appText to-gray-300">
+          <h2 id="destination-title" class="text-3xl font-black tracking-tight text-appText mt-1 flex items-center justify-center gap-2 text-transparent bg-clip-text bg-gradient-to-r from-appText to-gray-300">
             —
           </h2>
           <span id="shift-hours-badge" class="inline-block mt-3 text-xs bg-appCard border border-appBorder px-3 py-1.5 rounded-full text-appMuted font-mono">
@@ -177,45 +177,8 @@
           </span>
         </div>
 
-        <!-- ADDRESS, ACCESS GUIDELINES & NAVIGATION -->
-        <div id="unit-info-block" class="pt-4 border-t border-appBorder/50 space-y-4">
-          <div class="flex items-start gap-3">
-            <div class="mt-0.5 w-6 h-6 rounded-md bg-appBrand/10 flex items-center justify-center border border-appBrand/20 shrink-0">
-              <i class="fa-solid fa-location-dot text-appBrand text-xs"></i>
-            </div>
-            <div class="flex-1">
-              <span class="text-[9px] text-appMuted uppercase tracking-widest font-bold block">Endereço</span>
-              <p id="clinic-address" class="text-sm font-semibold text-appText leading-snug"></p>
-            </div>
-          </div>
-
-          <!-- ACCESS GUIDELINES -->
-          <div class="flex items-start gap-3 bg-appSurface/80 p-3 rounded-xl border border-appBorder/70">
-            <div class="mt-0.5 w-6 h-6 rounded-md bg-appYellow/10 flex items-center justify-center border border-appYellow/20 shrink-0">
-              <i class="fa-solid fa-id-badge text-appYellow text-xs"></i>
-            </div>
-            <div class="flex-1">
-              <span class="text-[9px] text-appYellow uppercase tracking-widest font-bold block">Diretrizes de Acesso</span>
-              <p id="clinic-access" class="text-xs text-appMuted leading-relaxed mt-0.5"></p>
-            </div>
-          </div>
-
-          <!-- Action buttons -->
-          <div class="grid grid-cols-2 gap-2 pt-1" id="action-buttons-group">
-            <button onclick="copyAddress()" class="bg-appCard hover:bg-appBorder text-appText py-3 px-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-2">
-              <i class="fa-regular fa-copy text-appMuted text-sm"></i>
-              Copiar Endereço
-            </button>
-            <div class="flex gap-1">
-              <a href="#" id="waze-btn" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
-                <i class="fa-brands fa-waze text-sky-400 text-base"></i> Waze
-              </a>
-              <a href="#" id="maps-btn" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-map-location-dot text-emerald-400 text-base"></i> Maps
-              </a>
-            </div>
-          </div>
-        </div>
+        <!-- REAL ADDRESSES & NAVIGATION (POPULATED FROM PLANILHA INFORMAÇÕES DAS CGS) -->
+        <div id="unit-info-block" class="pt-4 border-t border-appBorder/50 space-y-4"></div>
 
         <!-- FLEX DAY ALTERNATIVE VIEW -->
         <div id="flex-day-block" class="hidden py-8 text-center space-y-3">
@@ -324,7 +287,7 @@
 
   </div>
 
-  <!-- DATE PICKER MODAL (ANY DATE OF THE YEAR) -->
+  <!-- DATE PICKER MODAL -->
   <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-appCard border border-appBorder rounded-2xl w-full max-w-xs p-5 space-y-4">
       <div class="flex justify-between items-center">
@@ -376,12 +339,12 @@
     // CONFIGURAÇÃO PRINCIPAL
     // =========================================================================
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwLglYf-sMyFgBfrDTu7pjjMnwdCQYFTfDEz9palMAgal_k2XYULsDbbXr7j5dektDN/exec';
+    const CG_INFO_URL = 'https://script.google.com/macros/s/AKfycbyypUjU49FXATep7p3cmJFmZQI2Cgg8M8ioZmk36GCI4sWXq2ZS_o0mt9KCt7J1RbWf/exec';
     const MANAGER_PASSWORD = '0912';
 
     // Âncora da rotação quinzenal automática:
     // Segunda-feira 07/12/2026 = Semana 2 (S2)
     // Segunda-feira 14/12/2026 = Semana 1 (S1)
-    // Alterna automaticamente S2 -> S1 -> S2 -> S1 para sempre.
     const ANCHOR_S2_MONDAY = '2026-12-07';
 
     const WEEKDAYS = [
@@ -397,39 +360,40 @@
       'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
     ];
 
+    // Padrão exato do Facilities Hub original (S1 e S2 invertem Derival e Gomes)
     const DEFAULT_PATTERN = {
       Derival: {
         shift_hours: '07h – 16h48',
-        S2: {
-          Seg: 'CG Morumbi',
-          Ter: 'CG Anália Franco / Tatuapé',
-          Qua: 'CG Pinheiros',
-          Qui: 'CG Morumbi',
-          Sex: 'CG Alphaville'
-        },
         S1: {
-          Seg: 'CG Paraíso',
-          Ter: 'CG Santana',
-          Qua: 'CG Morumbi',
-          Qui: 'CG Anália Franco / Tatuapé',
-          Sex: 'Dia flex'
-        }
-      },
-      Gomes: {
-        shift_hours: '13h – 22h48',
-        S2: {
           Seg: 'CG Morumbi',
           Ter: 'CG Anália Franco / Tatuapé',
           Qua: 'CG Santana',
           Qui: 'CG Paraíso',
           Sex: 'Dia flex'
         },
-        S1: {
-          Seg: 'CG Alphaville',
-          Ter: 'CG Morumbi',
+        S2: {
+          Seg: 'CG Morumbi',
+          Ter: 'CG Anália Franco / Tatuapé',
           Qua: 'CG Pinheiros',
           Qui: 'CG Morumbi',
-          Sex: 'CG Anália Franco / Tatuapé'
+          Sex: 'CG Alphaville'
+        }
+      },
+      Gomes: {
+        shift_hours: '13h – 22h48',
+        S1: {
+          Seg: 'CG Morumbi',
+          Ter: 'CG Anália Franco / Tatuapé',
+          Qua: 'CG Pinheiros',
+          Qui: 'CG Morumbi',
+          Sex: 'CG Alphaville'
+        },
+        S2: {
+          Seg: 'CG Morumbi',
+          Ter: 'CG Anália Franco / Tatuapé',
+          Qua: 'CG Santana',
+          Qui: 'CG Paraíso',
+          Sex: 'Dia flex'
         }
       }
     };
@@ -444,66 +408,28 @@
       'Dia flex'
     ];
 
-    const CLINIC_METADATA = {
-      'CG Morumbi': {
-        address: 'Rua Deputado João Sussumu Hirata, 420 - Vila Andrade, São Paulo - SP',
-        access: 'Identificar-se na portaria como Facilities Genial Care com documento com foto. Retirar crachá de prestador na recepção.'
-      },
-      'CG Anália Franco / Tatuapé': {
-        address: 'Rua Professor João de Oliveira Torres, 312 - Jardim Anália Franco, São Paulo - SP',
-        access: 'Acesso pela entrada principal de serviços. Anunciar-se à recepção da unidade para liberação das áreas técnicas.'
-      },
-      'CG Pinheiros': {
-        address: 'Rua Pinheiros, 850 - Pinheiros, São Paulo - SP',
-        access: 'Apresentar documento na recepção térrea. Acesso técnico liberado pela liderança local ou equipe de Facilities.'
-      },
-      'CG Santana': {
-        address: 'Rua Voluntários da Pátria, 2200 - Santana, São Paulo - SP',
-        access: 'Check-in obrigatório na portaria principal. Solicitar chave da sala técnica na recepção da Casa Genial.'
-      },
-      'CG Paraíso': {
-        address: 'Rua Vergueiro, 1400 - Paraíso, São Paulo - SP',
-        access: 'Próximo ao Metrô Paraíso. Realizar cadastro na portaria do edifício informando visita à Genial Care.'
-      },
-      'CG Alphaville': {
-        address: 'Alameda Rio Negro, 500 - Alphaville Industrial, Barueri - SP',
-        access: 'Cadastro obrigatório na portaria do condomínio comercial com RG/CNH. Aguardar liberação na catraca.'
-      }
-    };
-
     // =========================================================================
     // UTILITÁRIOS DE DATA E ROTAÇÃO AUTOMÁTICA S1 / S2
     // =========================================================================
     function parseYMD(ymd) {
       const [y, m, d] = ymd.split('-').map(Number);
-      return new Date(y, m - 1, d, 12, 0, 0); // meio-dia evita bugs de fuso/horário de verão
+      return new Date(y, m - 1, d, 12, 0, 0);
     }
-
     function formatYMD(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
-
     function formatDDMM(date) {
-      const d = String(date.getDate()).padStart(2, '0');
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      return `${d}/${m}`;
+      return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`;
     }
-
     function addDays(date, days) {
       const copy = new Date(date.getTime());
       copy.setDate(copy.getDate() + days);
       return copy;
     }
-
     function getMondayOfWeek(date) {
-      const dow = date.getDay(); // 0=Dom, 1=Seg, ..., 6=Sab
-      const diff = dow === 0 ? -6 : 1 - dow;
-      return addDays(date, diff);
+      const dow = date.getDay();
+      return addDays(date, dow === 0 ? -6 : 1 - dow);
     }
-
     function getWeekTypeForDate(date) {
       const monday = getMondayOfWeek(date);
       const anchor = parseYMD(ANCHOR_S2_MONDAY);
@@ -511,50 +437,52 @@
       const diffWeeks = Math.round(diffDays / 7);
       return ((diffWeeks % 2) + 2) % 2 === 0 ? 'S2' : 'S1';
     }
-
     function getWeekdayKey(date) {
-      const dow = date.getDay();
-      const found = WEEKDAYS.find(w => w.dow === dow);
+      const found = WEEKDAYS.find(w => w.dow === date.getDay());
       return found ? found.key : null;
     }
-
     function formatFullDatePt(date) {
-      const dow = date.getDay();
       const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-      const dd = String(date.getDate()).padStart(2, '0');
-      return `${dayNames[dow]}, ${dd} de ${MONTHS_PT[date.getMonth()]}`;
+      return `${dayNames[date.getDay()]}, ${String(date.getDate()).padStart(2, '0')} de ${MONTHS_PT[date.getMonth()]}`;
     }
-
     function normalizeWorkday(ymd) {
       const d = parseYMD(ymd);
-      const dow = d.getDay();
-      if (dow === 6) {
-        return { dateStr: formatYMD(addDays(d, 2)), wasWeekend: true, originalLabel: 'Sábado' };
-      }
-      if (dow === 0) {
-        return { dateStr: formatYMD(addDays(d, 1)), wasWeekend: true, originalLabel: 'Domingo' };
-      }
-      return { dateStr: ymd, wasWeekend: false, originalLabel: null };
+      if (d.getDay() === 6) return { dateStr: formatYMD(addDays(d, 2)), wasWeekend: true };
+      if (d.getDay() === 0) return { dateStr: formatYMD(addDays(d, 1)), wasWeekend: true };
+      return { dateStr: ymd, wasWeekend: false };
     }
-
     function getTodayYMD() {
       return formatYMD(new Date());
+    }
+    function normText(s) {
+      return (s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/nova-cg-|cg-|cg\s+|wl-\s*/g, '')
+        .replace(/[^a-z0-9]/g, '');
+    }
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     // =========================================================================
     // ESTADO DA APLICAÇÃO
     // =========================================================================
     let PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
+    let CG_INFO_LIST = [];
+    let cgInfoLoaded = false;
+
     let activeTechnician = 'Derival';
     let initialDay = normalizeWorkday(getTodayYMD());
     let activeDate = initialDay.dateStr;
     let weekendRedirect = initialDay.wasWeekend;
     let calendarExpanded = false;
     let viewMode = 'tech';
-
-    function isSheetConfigured() {
-      return APPS_SCRIPT_URL && APPS_SCRIPT_URL.startsWith('https://script.google.com/');
-    }
 
     function setSyncStatus(type, message) {
       const textEl = document.getElementById('sync-status-text');
@@ -567,28 +495,44 @@
       };
       textEl.innerHTML = `${icons[type] || ''} ${message}`;
       if (type === 'ok') {
-        const now = new Date();
-        timeEl.innerText = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        timeEl.innerText = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       }
     }
 
-    function loadCache() {
+    function loadCaches() {
       try {
-        const cached = localStorage.getItem('genial_pattern_cache_v4');
-        if (cached) PATTERN_DATA = JSON.parse(cached);
+        const cachedPattern = localStorage.getItem('genial_pattern_cache_v5');
+        if (cachedPattern) PATTERN_DATA = JSON.parse(cachedPattern);
+      } catch (e) {}
+      try {
+        const cachedCGs = localStorage.getItem('genial_cg_info_cache_v1');
+        if (cachedCGs) {
+          CG_INFO_LIST = JSON.parse(cachedCGs);
+          if (CG_INFO_LIST.length > 0) cgInfoLoaded = true;
+        }
       } catch (e) {}
     }
 
-    async function syncFromSheet(manual = false) {
-      const icon = document.getElementById('sync-icon');
-      if (!isSheetConfigured()) {
-        setSyncStatus('warn', 'Planilha não configurada (usando escala local)');
-        return;
+    async function loadCGInfoFromSheet() {
+      try {
+        const res = await fetch(CG_INFO_URL + '?t=' + Date.now());
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.cgs)) {
+          CG_INFO_LIST = json.cgs;
+          cgInfoLoaded = true;
+          localStorage.setItem('genial_cg_info_cache_v1', JSON.stringify(CG_INFO_LIST));
+          updateUI();
+          return true;
+        }
+      } catch (e) {
+        console.warn('Erro ao carregar Informações das CGs:', e);
       }
+      cgInfoLoaded = true;
+      updateUI();
+      return false;
+    }
 
-      icon.classList.add('fa-spin');
-      setSyncStatus('loading', 'Sincronizando com Google Sheets...');
-
+    async function syncFromSheet(manual = false) {
       try {
         const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
         const json = await res.json();
@@ -602,19 +546,51 @@
               PATTERN_DATA[tech][week][day] = row.clinic;
             }
           });
-          localStorage.setItem('genial_pattern_cache_v4', JSON.stringify(PATTERN_DATA));
-          setSyncStatus('ok', 'Rotação automática conectada à planilha');
+          localStorage.setItem('genial_pattern_cache_v5', JSON.stringify(PATTERN_DATA));
           if (viewMode === 'manager') buildManagerEditors();
           else updateUI();
-        } else {
-          throw new Error('Resposta inválida da planilha');
+          return true;
         }
       } catch (err) {
-        console.error(err);
-        setSyncStatus('error', manual ? 'Falha ao atualizar (modo offline)' : 'Sem conexão (usando último cache)');
-      } finally {
-        icon.classList.remove('fa-spin');
+        console.warn('Erro ao sincronizar escala:', err);
       }
+      return false;
+    }
+
+    async function syncAll(manual = false) {
+      const icon = document.getElementById('sync-icon');
+      icon.classList.add('fa-spin');
+      setSyncStatus('loading', 'Sincronizando escala e endereços...');
+
+      const [escalaOk, cgOk] = await Promise.all([
+        syncFromSheet(manual),
+        loadCGInfoFromSheet()
+      ]);
+
+      icon.classList.remove('fa-spin');
+
+      if (escalaOk && cgOk) {
+        setSyncStatus('ok', 'Escala e endereços sincronizados');
+      } else if (cgOk && !escalaOk) {
+        setSyncStatus('warn', 'Endereços reais OK · Escala offline (cache)');
+      } else if (escalaOk && !cgOk) {
+        setSyncStatus('warn', 'Escala OK · Endereços em cache');
+      } else {
+        setSyncStatus('error', manual ? 'Falha ao atualizar (modo offline)' : 'Modo offline (usando cache)');
+      }
+    }
+
+    function findMatchingCGs(clinicLabel) {
+      const parts = clinicLabel.split('/').map(p => p.trim()).filter(Boolean);
+      return parts.map(part => {
+        const target = normText(part);
+        const match = CG_INFO_LIST.find(cg => {
+          const n = normText(cg.cg);
+          return n === target || n.includes(target) || target.includes(n);
+        });
+        const displayName = part.toLowerCase().startsWith('cg') ? part : 'CG ' + part;
+        return { displayName, info: match || null };
+      });
     }
 
     async function pushPatternToSheet() {
@@ -632,12 +608,7 @@
         });
       });
 
-      localStorage.setItem('genial_pattern_cache_v4', JSON.stringify(PATTERN_DATA));
-
-      if (!isSheetConfigured()) {
-        alert('Escala salva apenas localmente. Configure a URL do Apps Script para sincronizar.');
-        return true;
-      }
+      localStorage.setItem('genial_pattern_cache_v5', JSON.stringify(PATTERN_DATA));
 
       const btn = document.getElementById('save-manager-btn');
       const originalHtml = btn.innerHTML;
@@ -656,7 +627,7 @@
         return true;
       } catch (err) {
         console.error(err);
-        alert('Não foi possível salvar na planilha agora. Verifique sua conexão.');
+        alert('Não foi possível salvar na planilha agora. Verifique a permissão "Qualquer pessoa" no Apps Script.');
         return false;
       } finally {
         btn.disabled = false;
@@ -671,7 +642,6 @@
       if (viewMode === 'tech') openManagerAuthModal();
       else exitManagerMode();
     }
-
     function openManagerAuthModal() {
       const modal = document.getElementById('manager-auth-modal');
       const input = document.getElementById('manager-password-input');
@@ -681,11 +651,9 @@
       modal.classList.remove('hidden');
       setTimeout(() => input.focus(), 50);
     }
-
     function closeManagerAuthModal() {
       document.getElementById('manager-auth-modal').classList.add('hidden');
     }
-
     function confirmManagerPassword() {
       const input = document.getElementById('manager-password-input');
       const err = document.getElementById('manager-auth-error');
@@ -698,7 +666,6 @@
         input.focus();
       }
     }
-
     function enterManagerMode() {
       viewMode = 'manager';
       document.getElementById('tech-view-container').classList.add('hidden');
@@ -707,7 +674,6 @@
       document.getElementById('view-mode-icon').className = 'fa-solid fa-users text-appGreen';
       buildManagerEditors();
     }
-
     function exitManagerMode() {
       viewMode = 'tech';
       document.getElementById('manager-view-container').classList.add('hidden');
@@ -716,7 +682,6 @@
       document.getElementById('view-mode-icon').className = 'fa-solid fa-user-gear text-appBrand';
       updateUI();
     }
-
     function buildManagerEditors() {
       const curDateObj = parseYMD(activeDate);
       const curWeek = getWeekTypeForDate(curDateObj);
@@ -736,7 +701,6 @@
         ).join('');
       });
     }
-
     function renderManagerRow(tech, week, w, isTodayMatch, accentText, accentBorder) {
       const currentVal = PATTERN_DATA[tech][week][w.key];
       const options = CLINICS_LIST.map(c =>
@@ -752,11 +716,9 @@
         </div>
       `;
     }
-
     function toggleManagerS1(tech) {
       document.getElementById(`manager-${tech}-s1-block`).classList.toggle('hidden');
     }
-
     async function saveManagerEdits() {
       ['Derival', 'Gomes'].forEach(tech => {
         ['S2', 'S1'].forEach(week => {
@@ -773,7 +735,6 @@
         exitManagerMode();
       }
     }
-
     async function resetManagerToDefault() {
       if (!confirm('Restaurar o padrão original da escala na planilha?')) return;
       PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
@@ -837,6 +798,82 @@
       changeSimulatedDate(getTodayYMD());
     }
 
+    function renderUnitInfoBlocks(clinicName) {
+      const container = document.getElementById('unit-info-block');
+      if (!cgInfoLoaded) {
+        container.innerHTML = `
+          <div class="py-4 text-center text-xs text-appMuted">
+            <i class="fa-solid fa-circle-notch fa-spin text-appBrand mr-1.5"></i>
+            Buscando endereço oficial da unidade...
+          </div>
+        `;
+        return;
+      }
+
+      const matches = findMatchingCGs(clinicName);
+      const multiple = matches.length > 1;
+
+      container.innerHTML = matches.map((m, idx) => {
+        const info = m.info;
+        const addr = info && info.endereco ? info.endereco : 'Endereço não encontrado na planilha Informações das CGs';
+        const encoded = encodeURIComponent(info && info.endereco ? info.endereco : (m.displayName + ', São Paulo - SP'));
+        const wazeUrl = `https://waze.com/ul?q=${encoded}&navigate=yes`;
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+
+        const extraDetails = [];
+        if (info && info.horario) extraDetails.push(`<b>Funcionamento:</b> ${escapeHtml(info.horario)}`);
+        if (info && info.estacionamento) extraDetails.push(`<b>Estacionamento:</b> ${escapeHtml(info.estacionamento)}`);
+        if (info && info.gerentePredial) extraDetails.push(`<b>Gerente Predial:</b> ${escapeHtml(info.gerentePredial)}`);
+
+        const divider = idx > 0 ? 'pt-4 border-t border-appBorder/60' : '';
+        const titleTag = multiple
+          ? `<span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-appBrand bg-appBrand/15 px-2.5 py-0.5 rounded-full mb-2">${escapeHtml(m.displayName)}</span>`
+          : '';
+
+        return `
+          <div class="${divider} space-y-3">
+            ${titleTag}
+            <div class="flex items-start gap-3">
+              <div class="mt-0.5 w-6 h-6 rounded-md bg-appBrand/10 flex items-center justify-center border border-appBrand/20 shrink-0">
+                <i class="fa-solid fa-location-dot text-appBrand text-xs"></i>
+              </div>
+              <div class="flex-1">
+                <span class="text-[9px] text-appMuted uppercase tracking-widest font-bold block">Endereço Oficial</span>
+                <p class="text-sm font-semibold text-appText leading-snug">${escapeHtml(addr)}</p>
+              </div>
+            </div>
+
+            ${extraDetails.length ? `
+              <div class="flex items-start gap-3 bg-appSurface/80 p-3 rounded-xl border border-appBorder/70">
+                <div class="mt-0.5 w-6 h-6 rounded-md bg-appYellow/10 flex items-center justify-center border border-appYellow/20 shrink-0">
+                  <i class="fa-solid fa-circle-info text-appYellow text-xs"></i>
+                </div>
+                <div class="flex-1">
+                  <span class="text-[9px] text-appYellow uppercase tracking-widest font-bold block">Informações da Unidade</span>
+                  <div class="text-xs text-appMuted leading-relaxed mt-1 space-y-1">${extraDetails.join('<br>')}</div>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="copyText('${addr.replace(/'/g, "\\'").replace(/\n/g, ' ')}')" class="bg-appCard hover:bg-appBorder text-appText py-3 px-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-2">
+                <i class="fa-regular fa-copy text-appMuted text-sm"></i>
+                Copiar Endereço
+              </button>
+              <div class="flex gap-1">
+                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
+                  <i class="fa-brands fa-waze text-sky-400 text-base"></i> Waze
+                </a>
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-map-location-dot text-emerald-400 text-base"></i> Maps
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function updateUI() {
       const dateObj = parseYMD(activeDate);
       const weekType = getWeekTypeForDate(dateObj);
@@ -866,18 +903,7 @@
         destinationTitle.innerText = clinicName;
         unitInfoBlock.classList.remove('hidden');
         flexDayBlock.classList.add('hidden');
-
-        const meta = CLINIC_METADATA[clinicName] || {
-          address: 'Endereço indisponível',
-          access: 'Consulte o analista de Facilities para diretrizes de acesso.'
-        };
-
-        document.getElementById('clinic-address').innerText = meta.address;
-        document.getElementById('clinic-access').innerText = meta.access;
-
-        const encoded = encodeURIComponent(meta.address);
-        document.getElementById('waze-btn').href = `https://waze.com/ul?q=${encoded}&navigate=yes`;
-        document.getElementById('maps-btn').href = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+        renderUnitInfoBlocks(clinicName);
       }
 
       renderCalendarWeeks(dateObj);
@@ -933,17 +959,16 @@
       return fullName;
     }
 
-    function copyAddress() {
-      const addressText = document.getElementById('clinic-address').innerText;
-      navigator.clipboard.writeText(addressText).then(() => {
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => {
         alert('Endereço copiado para a área de transferência!');
       }).catch(err => console.error('Erro ao copiar:', err));
     }
 
     window.addEventListener('load', () => {
-      loadCache();
+      loadCaches();
       updateUI();
-      syncFromSheet(false);
+      syncAll(false);
     });
   </script>
 </body>
