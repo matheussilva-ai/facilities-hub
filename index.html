@@ -414,6 +414,24 @@ let SCHEDULE = (function(){
   return JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
 })();
 
+let ESCALA_NOTES = (function(){
+  try {
+    const cached = localStorage.getItem('hub_escala_notes_v1');
+    if (cached) return JSON.parse(cached);
+  } catch(e){}
+  return {};
+})();
+
+function escYMD(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function getEscalaNote(dateYMD, techName){
+  return ESCALA_NOTES[dateYMD+'|'+techName] || '';
+}
+function escHtmlSafe(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
 const DAYS_SHORT=['Seg','Ter','Qua','Qui','Sex'];
 const MONTH_NAMES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -459,10 +477,18 @@ function buildWeekDetail(wtype, monday){
         const d=new Date(monday.getTime()+i*86400000);
         dataStr=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
       }
-      html+='<div style="display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 4px;border-radius:4px;">';
+      let noteForDay='';
+      if(monday){
+        const dObj=new Date(monday.getTime()+i*86400000);
+        noteForDay=getEscalaNote(escYMD(dObj), names[tech]);
+      }
+      html+='<div style="display:flex;flex-direction:column;gap:2px;font-size:11px;padding:2px 4px;border-radius:4px;">';
+      html+='<div style="display:flex;align-items:center;gap:8px;">';
       html+='<span style="font-weight:700;color:var(--td);min-width:26px">'+DAYS_SHORT[i]+'</span>';
       if(dataStr) html+='<span style="font-size:10px;color:var(--td);min-width:34px;font-family:\'JetBrains Mono\',monospace;">'+dataStr+'</span>';
       html+='<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+'">'+local+'</span>';
+      html+='</div>';
+      if(noteForDay) html+='<div style="font-size:10px;color:var(--yellow);padding-left:68px;line-height:1.35;">📌 '+escHtmlSafe(noteForDay)+'</div>';
       html+='</div>';
     });
     html+='</div></div>';
@@ -499,9 +525,14 @@ function initSchedule(){
     ['romario','roger'].forEach((tech,ti)=>{
       const color=tech==='romario'?'var(--v1)':'var(--t1)';const name=tech==='romario'?'Derival':'Gomes';
       const local=s[tech].dias[todayIdx];const isFlex=local==='Dia flex';
+      const todayNote=getEscalaNote(escYMD(today), name);
       const row=document.createElement('div');
-      row.style.cssText='display:flex;align-items:center;justify-content:space-between;font-size:12px;'+(ti>0?'margin-top:7px;padding-top:7px;border-top:1px solid rgba(110,105,173,.12);':'');
-      row.innerHTML='<span style="font-weight:700;color:'+color+'">'+name+'</span><span style="color:'+(isFlex?'var(--green)':'var(--tx)')+';font-weight:500;">'+local+'</span>';
+      row.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:12px;'+(ti>0?'margin-top:8px;padding-top:8px;border-top:1px solid rgba(110,105,173,.12);':'');
+      row.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;">'
+        +'<span style="font-weight:700;color:'+color+'">'+name+'</span>'
+        +'<span style="color:'+(isFlex?'var(--green)':'var(--tx)')+';font-weight:500;">'+local+'</span>'
+        +'</div>'
+        +(todayNote?'<div style="font-size:11px;color:var(--yellow);background:rgba(255,184,48,.08);border:1px solid rgba(255,184,48,.22);border-radius:7px;padding:5px 8px;line-height:1.4;">📌 '+escHtmlSafe(todayNote)+'</div>':'');
       sched.appendChild(row);
     });
   } else {
@@ -560,6 +591,12 @@ async function loadEscalaFromSheet(manual){
           SCHEDULE[wNum][techKey].dias[dayIdx]=r.clinic;
         }
       });
+      if(Array.isArray(json.notes)){
+        const fresh={};
+        json.notes.forEach(n=>{ if(n.date&&n.tech&&n.text) fresh[n.date+'|'+n.tech]=n.text; });
+        ESCALA_NOTES=fresh;
+        try{ localStorage.setItem('hub_escala_notes_v1', JSON.stringify(ESCALA_NOTES)); }catch(e){}
+      }
       try{ localStorage.setItem('hub_escala_cache_v4', JSON.stringify(SCHEDULE)); }catch(e){}
       initSchedule();
       const now=new Date();
@@ -595,9 +632,124 @@ function abrirEscalaModal(){
       +'<div style="display:grid;gap:7px;">'+rowsHtml+'</div>'
       +'</div>';
   };
-  body.innerHTML=buildBlock(2,'Semana 2 (S2)','var(--t1)')+buildBlock(1,'Semana 1 (S1)','var(--v1)');
+  const todayYMD = escYMD(new Date());
+  const noteBlock = '<div style="background:rgba(255,184,48,.06);border:1px solid rgba(255,184,48,.28);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;">'
+      +'<span style="font-size:12px;font-weight:800;color:var(--yellow);">📌 Observação Pontual (por data)</span>'
+      +'<span style="font-size:10px;color:var(--tm);">Aparece só naquela data</span>'
+    +'</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+      +'<input id="hub-note-date" type="date" value="'+todayYMD+'" onchange="hubLoadNoteIntoForm()" style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;"/>'
+      +'<select id="hub-note-tech" onchange="hubLoadNoteIntoForm()" style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:7px 9px;font-size:11px;font-family:inherit;outline:none;">'
+        +'<option value="Derival">Derival</option><option value="Gomes">Gomes</option>'
+      +'</select>'
+    +'</div>'
+    +'<textarea id="hub-note-text" rows="2" placeholder="Ex: Acompanhar instalação das persianas / motivo da troca..." style="background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:8px 10px;font-size:11px;font-family:inherit;outline:none;resize:vertical;"></textarea>'
+    +'<div style="display:flex;gap:8px;">'
+      +'<button id="hubNoteSaveBtn" onclick="hubSalvarObservacao()" style="flex:1;padding:7px 12px;border-radius:8px;border:none;background:var(--yellow);color:#05050F;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;">💾 Salvar recado da data</button>'
+      +'<button onclick="hubRemoverObservacao()" title="Remover recado desta data" style="padding:7px 11px;border-radius:8px;border:1px solid rgba(255,107,107,.35);background:rgba(255,107,107,.1);color:var(--red);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">🗑</button>'
+    +'</div>'
+    +'<div id="hubActiveNotesList" style="display:flex;flex-direction:column;gap:5px;"></div>'
+    +'</div>';
+
+  body.innerHTML=noteBlock+buildBlock(2,'Semana 2 (S2)','var(--t1)')+buildBlock(1,'Semana 1 (S1)','var(--v1)');
+  hubLoadNoteIntoForm();
+  hubRenderNotesList();
   document.getElementById('escalaModal').style.display='flex';
   document.body.style.overflow='hidden';
+}
+
+function hubLoadNoteIntoForm(){
+  const d=document.getElementById('hub-note-date')?.value;
+  const t=document.getElementById('hub-note-tech')?.value;
+  const tx=document.getElementById('hub-note-text');
+  if(tx && d && t) tx.value=getEscalaNote(d,t);
+}
+
+function hubRenderNotesList(){
+  const el=document.getElementById('hubActiveNotesList');
+  if(!el) return;
+  const todayYMD=escYMD(new Date());
+  const items=Object.entries(ESCALA_NOTES)
+    .map(([k,text])=>{ const p=k.split('|'); return {date:p[0],tech:p[1],text}; })
+    .filter(x=>x.date>=todayYMD && x.text)
+    .sort((a,b)=>a.date.localeCompare(b.date));
+  if(!items.length){
+    el.innerHTML='<div style="font-size:10px;color:var(--td);text-align:center;">Nenhum recado ativo para hoje ou próximos dias.</div>';
+    return;
+  }
+  el.innerHTML='<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--td);margin-top:2px;">Recados ativos</div>'+
+    items.map(it=>{
+      const p=it.date.split('-');
+      const dFmt=p[2]+'/'+p[1];
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:6px 9px;font-size:11px;">'
+        +'<div style="flex:1;min-width:0;cursor:pointer;" onclick="hubPickNote(\''+it.date+'\',\''+it.tech+'\')">'
+          +'<b style="color:var(--yellow);">'+dFmt+'</b> <span style="color:var(--tm);">· '+escHtmlSafe(it.tech)+':</span> '
+          +'<span style="color:var(--tx);">'+escHtmlSafe(it.text)+'</span>'
+        +'</div>'
+        +'<button onclick="hubQuickDeleteNote(\''+it.date+'\',\''+it.tech+'\')" style="background:none;border:none;color:var(--tm);cursor:pointer;font-size:12px;padding:0 4px;" title="Remover">✕</button>'
+        +'</div>';
+    }).join('');
+}
+
+function hubPickNote(dateStr, tech){
+  const d=document.getElementById('hub-note-date');
+  const t=document.getElementById('hub-note-tech');
+  if(d) d.value=dateStr;
+  if(t) t.value=tech;
+  hubLoadNoteIntoForm();
+}
+
+async function hubPushNote(dateStr, tech, text){
+  const clean=(text||'').trim();
+  const key=dateStr+'|'+tech;
+  if(clean) ESCALA_NOTES[key]=clean;
+  else delete ESCALA_NOTES[key];
+  try{ localStorage.setItem('hub_escala_notes_v1', JSON.stringify(ESCALA_NOTES)); }catch(e){}
+  initSchedule();
+  hubRenderNotesList();
+
+  const btn=document.getElementById('hubNoteSaveBtn');
+  const orig=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='⏳ Salvando...'; }
+  try{
+    const res=await fetch(ESCALA_GAS_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'saveNote',note:{date:dateStr,tech:tech,text:clean}})
+    });
+    const json=await res.json();
+    if(json.status!=='ok') throw new Error(json.message||'Erro ao gravar observação');
+    const now=new Date();
+    const st=document.getElementById('escalaSyncStatus');
+    if(st) st.innerHTML='<span style="color:var(--green);">· salvo '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'</span>';
+  }catch(e){
+    alert('Erro ao salvar observação na planilha: '+e.message);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=orig; }
+  }
+}
+
+async function hubSalvarObservacao(){
+  const d=document.getElementById('hub-note-date')?.value;
+  const t=document.getElementById('hub-note-tech')?.value;
+  const tx=document.getElementById('hub-note-text')?.value||'';
+  if(!d){ alert('Selecione uma data.'); return; }
+  await hubPushNote(d,t,tx);
+}
+
+async function hubRemoverObservacao(){
+  const d=document.getElementById('hub-note-date')?.value;
+  const t=document.getElementById('hub-note-tech')?.value;
+  if(!d) return;
+  const tx=document.getElementById('hub-note-text');
+  if(tx) tx.value='';
+  await hubPushNote(d,t,'');
+}
+
+async function hubQuickDeleteNote(dateStr, tech){
+  await hubPushNote(dateStr, tech, '');
+  hubLoadNoteIntoForm();
 }
 
 function fecharEscalaModal(){
