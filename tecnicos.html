@@ -194,6 +194,19 @@
           </span>
         </div>
 
+        <!-- DAILY OBSERVATION CARD (ONLY SHOWN WHEN THERE IS A NOTE FOR THIS DATE + TECH) -->
+        <div id="daily-note-card" class="hidden mb-4 bg-appYellow/10 border border-appYellow/35 rounded-xl p-3.5 text-left">
+          <div class="flex items-start gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-appYellow/20 border border-appYellow/40 flex items-center justify-center text-appYellow shrink-0 mt-0.5">
+              <i class="fa-solid fa-thumbtack text-xs"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="text-[9px] font-black uppercase tracking-widest text-appYellow block">Recado / Observação do Dia</span>
+              <p id="daily-note-text" class="text-xs font-semibold text-appText leading-relaxed mt-0.5 whitespace-pre-line"></p>
+            </div>
+          </div>
+        </div>
+
         <!-- REAL ADDRESSES & NAVIGATION (POPULATED FROM PLANILHA INFORMAÇÕES DAS CGS) -->
         <div id="unit-info-block" class="pt-4 border-t border-appBorder/50 space-y-4"></div>
 
@@ -246,6 +259,47 @@
           <h2 class="text-sm font-extrabold text-appText">Painel de Gestão da Escala</h2>
         </div>
         <p class="text-[11px] text-appMuted">Edite o padrão da rotação quinzenal (Semana 2 e Semana 1). As alterações são gravadas na planilha e refletem automaticamente no HUB e nos celulares de Derival e Gomes.</p>
+      </div>
+
+      <!-- OBSERVAÇÃO PONTUAL POR DATA -->
+      <div class="bg-appCard border border-appYellow/35 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-appBorder/50 pb-2">
+          <span class="text-xs font-bold text-appYellow flex items-center gap-1.5">
+            <i class="fa-solid fa-thumbtack"></i> Observação Pontual (por data)
+          </span>
+          <span class="text-[9px] text-appMuted font-mono">Some após o dia</span>
+        </div>
+        <p class="text-[11px] text-appMuted">Ex.: motivo de mudança de unidade, acompanhar instalação de persianas ou manutenção específica.</p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[9px] text-appMuted uppercase font-bold block mb-1">Data</label>
+            <input id="mgr-note-date" type="date" onchange="loadNoteIntoManagerForm()" class="w-full bg-appSurface border border-appBorder rounded-lg text-xs p-2 text-appText focus:outline-none focus:border-appYellow" />
+          </div>
+          <div>
+            <label class="text-[9px] text-appMuted uppercase font-bold block mb-1">Técnico</label>
+            <select id="mgr-note-tech" onchange="loadNoteIntoManagerForm()" class="w-full bg-appSurface border border-appBorder rounded-lg text-xs p-2 text-appText focus:outline-none focus:border-appYellow">
+              <option value="Derival">Derival</option>
+              <option value="Gomes">Gomes</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[9px] text-appMuted uppercase font-bold block mb-1">Observação / Recado</label>
+          <textarea id="mgr-note-text" rows="2" placeholder="Ex: Acompanhar instalação das persianas na sala 3..." class="w-full bg-appSurface border border-appBorder rounded-lg text-xs p-2.5 text-appText focus:outline-none focus:border-appYellow resize-none"></textarea>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="save-note-btn" onclick="saveNoteFromManager()" class="flex-1 bg-appYellow hover:bg-amber-400 text-black py-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Salvar Recado
+          </button>
+          <button onclick="deleteNoteFromManager()" class="px-3 bg-appSurface hover:bg-appRed/20 text-appRed border border-appRed/30 py-2.5 rounded-xl text-xs font-bold transition" title="Remover recado desta data">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+
+        <div id="mgr-active-notes-list" class="pt-2 border-t border-appBorder/40 space-y-1.5"></div>
       </div>
 
       <div class="space-y-4">
@@ -491,6 +545,7 @@
     // ESTADO DA APLICAÇÃO
     // =========================================================================
     let PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
+    let NOTES_MAP = {}; // chave: 'YYYY-MM-DD|Derival' => texto
     let CG_INFO_LIST = [];
     let cgInfoLoaded = false;
 
@@ -520,6 +575,10 @@
       try {
         const cachedPattern = localStorage.getItem('genial_pattern_cache_v5');
         if (cachedPattern) PATTERN_DATA = JSON.parse(cachedPattern);
+      } catch (e) {}
+      try {
+        const cachedNotes = localStorage.getItem('genial_notes_cache_v1');
+        if (cachedNotes) NOTES_MAP = JSON.parse(cachedNotes);
       } catch (e) {}
       try {
         const cachedCGs = localStorage.getItem('genial_cg_info_cache_v1');
@@ -563,9 +622,23 @@
               PATTERN_DATA[tech][week][day] = row.clinic;
             }
           });
+          if (Array.isArray(json.notes)) {
+            const freshNotes = {};
+            json.notes.forEach(n => {
+              if (n.date && n.tech && n.text) {
+                freshNotes[`${n.date}|${n.tech}`] = n.text;
+              }
+            });
+            NOTES_MAP = freshNotes;
+            localStorage.setItem('genial_notes_cache_v1', JSON.stringify(NOTES_MAP));
+          }
           localStorage.setItem('genial_pattern_cache_v5', JSON.stringify(PATTERN_DATA));
-          if (viewMode === 'manager') buildManagerEditors();
-          else updateUI();
+          if (viewMode === 'manager') {
+            buildManagerEditors();
+            renderManagerNotesList();
+          } else {
+            updateUI();
+          }
           return true;
         }
       } catch (err) {
@@ -690,6 +763,131 @@
       document.getElementById('view-mode-text').innerText = 'Modo Técnico';
       document.getElementById('view-mode-icon').className = 'fa-solid fa-users text-appGreen';
       buildManagerEditors();
+      initManagerNoteForm();
+      renderManagerNotesList();
+    }
+
+    function getNoteFor(dateStr, tech) {
+      return NOTES_MAP[`${dateStr}|${tech}`] || '';
+    }
+
+    function initManagerNoteForm() {
+      const dEl = document.getElementById('mgr-note-date');
+      const tEl = document.getElementById('mgr-note-tech');
+      if (dEl) dEl.value = activeDate;
+      if (tEl) tEl.value = activeTechnician;
+      loadNoteIntoManagerForm();
+    }
+
+    function loadNoteIntoManagerForm() {
+      const d = document.getElementById('mgr-note-date')?.value;
+      const t = document.getElementById('mgr-note-tech')?.value;
+      const txtEl = document.getElementById('mgr-note-text');
+      if (txtEl && d && t) {
+        txtEl.value = getNoteFor(d, t);
+      }
+    }
+
+    function renderManagerNotesList() {
+      const container = document.getElementById('mgr-active-notes-list');
+      if (!container) return;
+      const todayYMD = getTodayYMD();
+      const entries = Object.entries(NOTES_MAP)
+        .map(([k, text]) => {
+          const [date, tech] = k.split('|');
+          return { date, tech, text };
+        })
+        .filter(item => item.date >= todayYMD && item.text)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (!entries.length) {
+        container.innerHTML = '<p class="text-[10px] text-appMuted text-center">Nenhuma observação futura cadastrada.</p>';
+        return;
+      }
+
+      container.innerHTML = '<span class="text-[9px] text-appMuted uppercase font-bold block">Recados ativos (hoje e próximos dias):</span>' +
+        entries.map(item => {
+          const dObj = parseYMD(item.date);
+          return `
+            <div class="flex items-start justify-between gap-2 bg-appSurface p-2 rounded-lg border border-appBorder/60 text-[11px]">
+              <div class="min-w-0 flex-1 cursor-pointer" onclick="pickNoteToEdit('${item.date}','${item.tech}')">
+                <span class="font-bold text-appYellow">${formatDDMM(dObj)}</span>
+                <span class="text-appMuted">· ${escapeHtml(item.tech)}:</span>
+                <span class="text-appText block truncate">${escapeHtml(item.text)}</span>
+              </div>
+              <button onclick="quickDeleteNote('${item.date}','${item.tech}')" class="text-appMuted hover:text-appRed px-1" title="Remover">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+    }
+
+    function pickNoteToEdit(dateStr, tech) {
+      document.getElementById('mgr-note-date').value = dateStr;
+      document.getElementById('mgr-note-tech').value = tech;
+      loadNoteIntoManagerForm();
+    }
+
+    async function pushNoteToSheet(dateStr, tech, text) {
+      const cleanText = (text || '').trim();
+      const key = `${dateStr}|${tech}`;
+      if (cleanText) NOTES_MAP[key] = cleanText;
+      else delete NOTES_MAP[key];
+      localStorage.setItem('genial_notes_cache_v1', JSON.stringify(NOTES_MAP));
+
+      const btn = document.getElementById('save-note-btn');
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
+      }
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveNote', note: { date: dateStr, tech, text: cleanText } })
+        });
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message || 'Erro ao salvar observação');
+        setSyncStatus('ok', 'Observação sincronizada com a planilha');
+        renderManagerNotesList();
+        return true;
+      } catch (err) {
+        console.error(err);
+        alert('Erro ao salvar observação na planilha: ' + err.message);
+        return false;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+      }
+    }
+
+    async function saveNoteFromManager() {
+      const dateStr = document.getElementById('mgr-note-date').value;
+      const tech = document.getElementById('mgr-note-tech').value;
+      const text = document.getElementById('mgr-note-text').value;
+      if (!dateStr) { alert('Selecione uma data.'); return; }
+      const ok = await pushNoteToSheet(dateStr, tech, text);
+      if (ok) {
+        alert(text.trim() ? 'Observação salva! Ela aparecerá apenas nesta data.' : 'Observação removida.');
+      }
+    }
+
+    async function deleteNoteFromManager() {
+      const dateStr = document.getElementById('mgr-note-date').value;
+      const tech = document.getElementById('mgr-note-tech').value;
+      if (!dateStr) return;
+      document.getElementById('mgr-note-text').value = '';
+      await pushNoteToSheet(dateStr, tech, '');
+    }
+
+    async function quickDeleteNote(dateStr, tech) {
+      await pushNoteToSheet(dateStr, tech, '');
+      loadNoteIntoManagerForm();
     }
     function exitManagerMode() {
       viewMode = 'tech';
@@ -967,6 +1165,16 @@
 
       shiftHoursBadge.innerHTML = `<i class="fa-regular fa-clock text-appBrand mr-1.5"></i> Horário: ${techInfo.shift_hours}`;
 
+      const noteText = getNoteFor(activeDate, activeTechnician);
+      const noteCard = document.getElementById('daily-note-card');
+      const noteTextEl = document.getElementById('daily-note-text');
+      if (noteText) {
+        noteTextEl.innerText = noteText;
+        noteCard.classList.remove('hidden');
+      } else {
+        noteCard.classList.add('hidden');
+      }
+
       if (clinicName === 'Dia flex') {
         destinationTitle.innerHTML = 'Dia Flexível <i class="fa-regular fa-face-smile text-appGreen ml-1.5"></i>';
         unitInfoBlock.classList.add('hidden');
@@ -1008,8 +1216,10 @@
           : 'p-2 rounded-xl bg-appSurface hover:bg-appCard border border-appBorder/50 cursor-pointer transition-all';
         const labelClass = isCurrent ? `${activeLabelColor} font-black` : 'text-appMuted';
 
+        const hasNote = !!getNoteFor(dateStr, activeTechnician);
         return `
-          <div onclick="changeSimulatedDate('${dateStr}')" class="${activeClass}">
+          <div onclick="changeSimulatedDate('${dateStr}')" class="${activeClass} relative">
+            ${hasNote ? '<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-appYellow" title="Tem recado neste dia"></span>' : ''}
             <span class="text-[9px] ${labelClass} block uppercase">${w.key} ${String(d.getDate()).padStart(2,'0')}</span>
             <span class="text-[11px] text-appText font-bold block truncate">${getClinicShortName(clinic)}</span>
           </div>
