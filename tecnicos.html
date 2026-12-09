@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onde Estou Hoje? | Genial Care</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            appBg: '#09080f',
+            appSurface: '#12111d',
+            appCard: '#1a192c',
+            appBorder: '#262445',
+            appBrand: '#7c3aed',
+            appBrandHover: '#6d28d9',
+            appGreen: '#10b981',
+            appYellow: '#f59e0b',
+            appRed: '#ef4444',
+            appText: '#f8fafc',
+            appMuted: '#94a3b8'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #09080f;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .app-container {
+      max-width: 450px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #12111d;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      border-left: 1px solid #262445;
+      border-right: 1px solid #262445;
+    }
+
+    .glow-active-purple {
+      box-shadow: 0 0 30px rgba(124, 58, 237, 0.45);
+      border-color: #a78bfa !important;
+    }
+
+    .glow-active-green {
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.45);
+      border-color: #34d399 !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-black">
+
+  <div class="app-container">
+
+    <!-- Top Bar -->
+    <header class="border-b border-appBorder bg-appSurface/95 sticky top-0 z-30 px-4 py-3.5 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-appBrand/20 flex items-center justify-center border border-appBrand/30">
+          <i class="fa-solid fa-map-pin text-appBrand text-sm"></i>
+        </div>
+        <div>
+          <span class="text-[9px] font-bold tracking-widest text-appBrand uppercase block">Genial Care</span>
+          <h1 class="text-sm font-black text-appText tracking-tight">Onde Estou Hoje?</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="sync-btn" onclick="syncFromSheet(true)" title="Atualizar da planilha" class="w-8 h-8 rounded-lg bg-appCard border border-appBorder flex items-center justify-center text-appMuted hover:text-appText transition">
+          <i id="sync-icon" class="fa-solid fa-rotate text-xs"></i>
+        </button>
+        <button id="toggle-view-btn" onclick="toggleViewMode()" class="px-2.5 py-1.5 rounded-lg bg-appCard border border-appBorder text-[10px] font-extrabold text-appText hover:border-appBrand transition flex items-center gap-1">
+          <i class="fa-solid fa-user-gear text-appBrand" id="view-mode-icon"></i>
+          <span id="view-mode-text">Modo Gestor</span>
+        </button>
+        <button onclick="toggleSettingsModal()" title="Consultar outra data" class="w-8 h-8 rounded-lg bg-appCard border border-appBorder flex items-center justify-center text-appMuted hover:text-appText transition">
+          <i class="fa-solid fa-calendar-day text-xs"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- SYNC STATUS BAR -->
+    <div id="sync-status-bar" class="px-4 py-1.5 bg-appCard/60 border-b border-appBorder/60 flex items-center justify-between text-[10px] text-appMuted">
+      <span id="sync-status-text"><i class="fa-solid fa-circle-notch fa-spin mr-1 text-appBrand"></i> Carregando escala...</span>
+      <span id="sync-last-update" class="font-mono opacity-75"></span>
+    </div>
+
+    <!-- CONTENT: TECHNICIAN VIEW (Default) -->
+    <div id="tech-view-container" class="flex-1 p-4 space-y-4 overflow-y-auto no-scrollbar">
+
+      <div class="text-center">
+        <p class="text-[10px] text-appMuted uppercase tracking-wider font-bold">Toque no seu nome para ver seu destino:</p>
+      </div>
+
+      <!-- TECHNICIAN SELECTOR -->
+      <div class="bg-appCard p-1.5 rounded-2xl border border-appBorder flex gap-2">
+        <button id="tab-derival" onclick="selectTechnician('Derival')" class="flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 bg-appBrand text-appText glow-active-purple border-2 border-transparent">
+          <span class="text-[9px] uppercase tracking-widest opacity-80 font-mono">Técnico 1</span>
+          <span class="text-xl">DERIVAL</span>
+          <span class="text-[10px] opacity-90 font-normal">07h – 16h48</span>
+        </button>
+
+        <button id="tab-gomes" onclick="selectTechnician('Gomes')" class="flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 text-appMuted hover:text-appText border border-transparent">
+          <span class="text-[9px] uppercase tracking-widest opacity-80 font-mono">Técnico 2</span>
+          <span class="text-xl">GOMES</span>
+          <span class="text-[10px] opacity-90 font-normal">13h – 22h48</span>
+        </button>
+      </div>
+
+      <!-- WEEKEND NOTICE (Only shown when real today or selected date is Sat/Sun) -->
+      <div id="weekend-notice" class="hidden bg-appYellow/10 border border-appYellow/30 text-appYellow px-3.5 py-2.5 rounded-xl text-[11px] font-semibold flex items-center gap-2">
+        <i class="fa-solid fa-mug-hot"></i>
+        <span id="weekend-notice-text">Fim de semana! Exibindo o destino da próxima segunda-feira.</span>
+      </div>
+
+      <!-- MAIN HERO CARD -->
+      <div class="bg-gradient-to-b from-appCard to-appSurface border-2 border-appBorder rounded-2xl p-5 relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-32 h-32 bg-appBrand/10 rounded-full blur-2xl"></div>
+
+        <div class="space-y-3 pb-4 border-b border-appBorder/50">
+          <div class="flex justify-between items-center">
+            <span id="active-user-banner" class="text-xs font-black text-appBrand bg-appBrand/25 px-3 py-1 rounded-full border border-appBrand/50 uppercase tracking-widest">
+              <i class="fa-solid fa-user-check mr-1.5"></i> ESCALA: DERIVAL
+            </span>
+            <span id="calendar-week-indicator-badge" class="text-[9px] bg-appCard border border-appBorder px-2.5 py-1 rounded text-appMuted font-mono font-bold">Semana S2</span>
+          </div>
+
+          <div class="flex items-center gap-3 bg-white/[0.03] p-3.5 rounded-xl border border-appBorder/80">
+            <div id="calendar-icon-box" class="w-12 h-12 rounded-xl bg-appBrand/20 border border-appBrand/40 flex flex-col items-center justify-center text-appBrand shrink-0">
+              <i class="fa-regular fa-calendar-check text-xl"></i>
+            </div>
+            <div>
+              <span id="workday-label" class="text-[9px] text-appMuted uppercase tracking-wider block font-bold">DIA DE TRABALHO</span>
+              <span id="date-badge" class="text-xl font-black text-appText tracking-tight block">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BIG DESTINATION TITLE -->
+        <div class="text-center py-6">
+          <span class="text-[10px] text-appMuted uppercase tracking-widest font-mono block">SUA UNIDADE DO DIA</span>
+          <h2 id="destination-title" class="text-4xl font-black tracking-tight text-appText mt-1 flex items-center justify-center gap-2 text-transparent bg-clip-text bg-gradient-to-r from-appText to-gray-300">
+            —
+          </h2>
+          <span id="shift-hours-badge" class="inline-block mt-3 text-xs bg-appCard border border-appBorder px-3 py-1.5 rounded-full text-appMuted font-mono">
+            <i class="fa-regular fa-clock text-appBrand mr-1.5"></i> Horário: 07h – 16h48
+          </span>
+        </div>
+
+        <!-- ADDRESS, ACCESS GUIDELINES & NAVIGATION -->
+        <div id="unit-info-block" class="pt-4 border-t border-appBorder/50 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="mt-0.5 w-6 h-6 rounded-md bg-appBrand/10 flex items-center justify-center border border-appBrand/20 shrink-0">
+              <i class="fa-solid fa-location-dot text-appBrand text-xs"></i>
+            </div>
+            <div class="flex-1">
+              <span class="text-[9px] text-appMuted uppercase tracking-widest font-bold block">Endereço</span>
+              <p id="clinic-address" class="text-sm font-semibold text-appText leading-snug"></p>
+            </div>
+          </div>
+
+          <!-- ACCESS GUIDELINES -->
+          <div class="flex items-start gap-3 bg-appSurface/80 p-3 rounded-xl border border-appBorder/70">
+            <div class="mt-0.5 w-6 h-6 rounded-md bg-appYellow/10 flex items-center justify-center border border-appYellow/20 shrink-0">
+              <i class="fa-solid fa-id-badge text-appYellow text-xs"></i>
+            </div>
+            <div class="flex-1">
+              <span class="text-[9px] text-appYellow uppercase tracking-widest font-bold block">Diretrizes de Acesso</span>
+              <p id="clinic-access" class="text-xs text-appMuted leading-relaxed mt-0.5"></p>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="grid grid-cols-2 gap-2 pt-1" id="action-buttons-group">
+            <button onclick="copyAddress()" class="bg-appCard hover:bg-appBorder text-appText py-3 px-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-2">
+              <i class="fa-regular fa-copy text-appMuted text-sm"></i>
+              Copiar Endereço
+            </button>
+            <div class="flex gap-1">
+              <a href="#" id="waze-btn" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
+                <i class="fa-brands fa-waze text-sky-400 text-base"></i> Waze
+              </a>
+              <a href="#" id="maps-btn" target="_blank" rel="noopener noreferrer" class="flex-1 bg-appCard hover:bg-appBorder text-appText py-3 rounded-xl text-xs font-bold border border-appBorder transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-map-location-dot text-emerald-400 text-base"></i> Maps
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLEX DAY ALTERNATIVE VIEW -->
+        <div id="flex-day-block" class="hidden py-8 text-center space-y-3">
+          <div class="w-14 h-14 bg-appGreen/10 border border-appGreen/20 rounded-full flex items-center justify-center mx-auto text-appGreen">
+            <i class="fa-solid fa-house-laptop text-xl"></i>
+          </div>
+          <div>
+            <h4 class="text-base font-extrabold text-appGreen">Dia Flexível!</h4>
+            <p class="text-xs text-appMuted max-w-xs mx-auto">Suporte remoto, manutenção preventiva livre ou atividades operacionais indiretas.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLLAPSIBLE CALENDAR (DYNAMIC CURRENT + NEXT WEEK) -->
+      <div class="bg-appCard border border-appBorder rounded-2xl overflow-hidden">
+        <button onclick="toggleCalendar()" class="w-full px-4 py-3.5 flex justify-between items-center bg-appCard hover:bg-appCard/80 transition text-left">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-calendar-days text-appMuted text-xs"></i>
+            <span class="text-xs font-bold text-appText">Ver Escala Quinzenal</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="calendar-week-indicator" class="text-[9px] bg-appBrand/20 text-appBrand px-1.5 py-0.5 rounded font-mono font-bold">Semana S2</span>
+            <i id="calendar-arrow" class="fa-solid fa-chevron-down text-[10px] text-appMuted"></i>
+          </div>
+        </button>
+
+        <div id="collapsed-calendar-content" class="hidden border-t border-appBorder bg-appSurface p-3 space-y-3">
+          <div class="space-y-1.5">
+            <span id="week1-title" class="text-[10px] font-bold text-appBrand uppercase tracking-wider block">Esta Semana</span>
+            <div class="grid grid-cols-5 gap-1 text-center" id="week1-days-grid"></div>
+          </div>
+
+          <div class="space-y-1.5 pt-2 border-t border-appBorder/50">
+            <span id="week2-title" class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block">Próxima Semana</span>
+            <div class="grid grid-cols-5 gap-1 text-center" id="week2-days-grid"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- CONTENT: MANAGER/ADMIN VIEW -->
+    <div id="manager-view-container" class="hidden flex-1 p-4 space-y-4 overflow-y-auto no-scrollbar">
+
+      <div class="bg-appCard border border-appBorder rounded-2xl p-4 space-y-2">
+        <div class="flex items-center gap-2 text-appBrand">
+          <i class="fa-solid fa-user-shield"></i>
+          <h2 class="text-sm font-extrabold text-appText">Painel de Gestão da Escala</h2>
+        </div>
+        <p class="text-[11px] text-appMuted">Edite o padrão da rotação quinzenal (Semana 2 e Semana 1). As alterações são gravadas na planilha e refletem automaticamente no HUB e nos celulares de Derival e Gomes.</p>
+      </div>
+
+      <div class="space-y-4">
+        <!-- DERIVAL EDITOR -->
+        <div class="bg-appCard border border-appBorder rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center border-b border-appBorder/50 pb-2">
+            <span class="text-xs font-bold text-appBrand flex items-center gap-1.5">
+              <i class="fa-solid fa-user-gear"></i> Editar: DERIVAL
+            </span>
+            <span class="text-[9px] text-appMuted font-mono">07h - 16h48</span>
+          </div>
+          <span class="text-[10px] font-bold text-appBrand uppercase tracking-wider block">Semana 2 (S2)</span>
+          <div id="manager-derival-s2" class="space-y-2.5"></div>
+          <div class="border-t border-appBorder/30 my-2 pt-2 flex items-center justify-between">
+            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">Semana 1 (S1)</span>
+            <button onclick="toggleManagerS1('derival')" class="text-[10px] text-appBrand font-extrabold hover:underline">Mostrar/Ocultar S1</button>
+          </div>
+          <div id="manager-derival-s1-block" class="hidden space-y-2 pt-1 border-t border-appBorder/20"></div>
+        </div>
+
+        <!-- GOMES EDITOR -->
+        <div class="bg-appCard border border-appBorder rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center border-b border-appBorder/50 pb-2">
+            <span class="text-xs font-bold text-appGreen flex items-center gap-1.5">
+              <i class="fa-solid fa-user-gear"></i> Editar: GOMES
+            </span>
+            <span class="text-[9px] text-appMuted font-mono">13h - 22h48</span>
+          </div>
+          <span class="text-[10px] font-bold text-appGreen uppercase tracking-wider block">Semana 2 (S2)</span>
+          <div id="manager-gomes-s2" class="space-y-2.5"></div>
+          <div class="border-t border-appBorder/30 my-2 pt-2 flex items-center justify-between">
+            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">Semana 1 (S1)</span>
+            <button onclick="toggleManagerS1('gomes')" class="text-[10px] text-appBrand font-extrabold hover:underline">Mostrar/Ocultar S1</button>
+          </div>
+          <div id="manager-gomes-s1-block" class="hidden space-y-2 pt-1 border-t border-appBorder/20"></div>
+        </div>
+      </div>
+
+      <!-- Action Buttons for Manager -->
+      <div class="pt-2 space-y-2">
+        <button id="save-manager-btn" onclick="saveManagerEdits()" class="w-full bg-appBrand hover:bg-appBrandHover text-appText py-3.5 rounded-xl text-sm font-extrabold transition shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Salvar na Planilha (Tempo Real)
+        </button>
+        <button onclick="resetManagerToDefault()" class="w-full bg-appSurface hover:bg-appCard text-appMuted border border-appBorder py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-trash-can-arrow-up"></i> Restaurar Escala Original na Planilha
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Bottom Footer -->
+    <footer class="p-4 border-t border-appBorder text-center text-[10px] text-appMuted bg-appSurface/50 mt-auto">
+      <p>© 2026 Genial Care • Escala de Campo</p>
+      <p class="opacity-60">Suporte: Matheus Silva (Facilities)</p>
+    </footer>
+
+  </div>
+
+  <!-- DATE PICKER MODAL (ANY DATE OF THE YEAR) -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-appCard border border-appBorder rounded-2xl w-full max-w-xs p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <span class="text-xs font-bold uppercase text-appMuted tracking-wider">Consultar Outra Data</span>
+        <button onclick="toggleSettingsModal()" class="text-appMuted hover:text-appText"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-[11px] text-appMuted">Escolha qualquer data para consultar automaticamente a alternância entre Semana 1 e Semana 2:</p>
+
+      <input id="date-simulator-input" type="date" onchange="changeSimulatedDate(this.value)" class="w-full bg-appSurface border border-appBorder rounded-xl p-2.5 text-xs font-bold text-appText focus:outline-none focus:border-appBrand" />
+
+      <button onclick="resetToToday(); toggleSettingsModal();" class="w-full bg-appBrand hover:bg-appBrandHover text-appText py-2.5 rounded-xl text-xs font-bold transition">
+        Voltar para Hoje
+      </button>
+    </div>
+  </div>
+
+  <!-- MANAGER PASSWORD MODAL -->
+  <div id="manager-auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-appCard border border-appBorder rounded-2xl w-full max-w-xs p-5 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-lock text-appBrand text-xs"></i>
+          <span class="text-xs font-bold uppercase text-appText tracking-wider">Acesso ao Modo Gestor</span>
+        </div>
+        <button onclick="closeManagerAuthModal()" class="text-appMuted hover:text-appText"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-[11px] text-appMuted">Digite a senha de 4 dígitos para editar a escala:</p>
+      <div class="space-y-2">
+        <input id="manager-password-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••"
+          onkeydown="if(event.key==='Enter') confirmManagerPassword()"
+          class="w-full bg-appSurface border border-appBorder rounded-xl p-3 text-center text-lg font-black tracking-[0.5em] text-appText focus:outline-none focus:border-appBrand" />
+        <p id="manager-auth-error" class="hidden text-[11px] text-appRed font-semibold text-center">
+          <i class="fa-solid fa-circle-exclamation mr-1"></i> Senha incorreta. Tente novamente.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeManagerAuthModal()" class="bg-appSurface hover:bg-appBorder text-appMuted py-2.5 rounded-xl text-xs font-bold border border-appBorder transition">
+          Cancelar
+        </button>
+        <button onclick="confirmManagerPassword()" class="bg-appBrand hover:bg-appBrandHover text-appText py-2.5 rounded-xl text-xs font-extrabold transition">
+          Entrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO PRINCIPAL
+    // =========================================================================
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwLglYf-sMyFgBfrDTu7pjjMnwdCQYFTfDEz9palMAgal_k2XYULsDbbXr7j5dektDN/exec';
+    const MANAGER_PASSWORD = '0912';
+
+    // Âncora da rotação quinzenal automática:
+    // Segunda-feira 07/12/2026 = Semana 2 (S2)
+    // Segunda-feira 14/12/2026 = Semana 1 (S1)
+    // Alterna automaticamente S2 -> S1 -> S2 -> S1 para sempre.
+    const ANCHOR_S2_MONDAY = '2026-12-07';
+
+    const WEEKDAYS = [
+      { key: 'Seg', label: 'Segunda', dow: 1 },
+      { key: 'Ter', label: 'Terça',   dow: 2 },
+      { key: 'Qua', label: 'Quarta',  dow: 3 },
+      { key: 'Qui', label: 'Quinta',  dow: 4 },
+      { key: 'Sex', label: 'Sexta',   dow: 5 }
+    ];
+
+    const MONTHS_PT = [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+    ];
+
+    const DEFAULT_PATTERN = {
+      Derival: {
+        shift_hours: '07h – 16h48',
+        S2: {
+          Seg: 'CG Morumbi',
+          Ter: 'CG Anália Franco / Tatuapé',
+          Qua: 'CG Pinheiros',
+          Qui: 'CG Morumbi',
+          Sex: 'CG Alphaville'
+        },
+        S1: {
+          Seg: 'CG Paraíso',
+          Ter: 'CG Santana',
+          Qua: 'CG Morumbi',
+          Qui: 'CG Anália Franco / Tatuapé',
+          Sex: 'Dia flex'
+        }
+      },
+      Gomes: {
+        shift_hours: '13h – 22h48',
+        S2: {
+          Seg: 'CG Morumbi',
+          Ter: 'CG Anália Franco / Tatuapé',
+          Qua: 'CG Santana',
+          Qui: 'CG Paraíso',
+          Sex: 'Dia flex'
+        },
+        S1: {
+          Seg: 'CG Alphaville',
+          Ter: 'CG Morumbi',
+          Qua: 'CG Pinheiros',
+          Qui: 'CG Morumbi',
+          Sex: 'CG Anália Franco / Tatuapé'
+        }
+      }
+    };
+
+    const CLINICS_LIST = [
+      'CG Pinheiros',
+      'CG Santana',
+      'CG Morumbi',
+      'CG Paraíso',
+      'CG Alphaville',
+      'CG Anália Franco / Tatuapé',
+      'Dia flex'
+    ];
+
+    const CLINIC_METADATA = {
+      'CG Morumbi': {
+        address: 'Rua Deputado João Sussumu Hirata, 420 - Vila Andrade, São Paulo - SP',
+        access: 'Identificar-se na portaria como Facilities Genial Care com documento com foto. Retirar crachá de prestador na recepção.'
+      },
+      'CG Anália Franco / Tatuapé': {
+        address: 'Rua Professor João de Oliveira Torres, 312 - Jardim Anália Franco, São Paulo - SP',
+        access: 'Acesso pela entrada principal de serviços. Anunciar-se à recepção da unidade para liberação das áreas técnicas.'
+      },
+      'CG Pinheiros': {
+        address: 'Rua Pinheiros, 850 - Pinheiros, São Paulo - SP',
+        access: 'Apresentar documento na recepção térrea. Acesso técnico liberado pela liderança local ou equipe de Facilities.'
+      },
+      'CG Santana': {
+        address: 'Rua Voluntários da Pátria, 2200 - Santana, São Paulo - SP',
+        access: 'Check-in obrigatório na portaria principal. Solicitar chave da sala técnica na recepção da Casa Genial.'
+      },
+      'CG Paraíso': {
+        address: 'Rua Vergueiro, 1400 - Paraíso, São Paulo - SP',
+        access: 'Próximo ao Metrô Paraíso. Realizar cadastro na portaria do edifício informando visita à Genial Care.'
+      },
+      'CG Alphaville': {
+        address: 'Alameda Rio Negro, 500 - Alphaville Industrial, Barueri - SP',
+        access: 'Cadastro obrigatório na portaria do condomínio comercial com RG/CNH. Aguardar liberação na catraca.'
+      }
+    };
+
+    // =========================================================================
+    // UTILITÁRIOS DE DATA E ROTAÇÃO AUTOMÁTICA S1 / S2
+    // =========================================================================
+    function parseYMD(ymd) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0); // meio-dia evita bugs de fuso/horário de verão
+    }
+
+    function formatYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDDMM(date) {
+      const d = String(date.getDate()).padStart(2, '0');
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      return `${d}/${m}`;
+    }
+
+    function addDays(date, days) {
+      const copy = new Date(date.getTime());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function getMondayOfWeek(date) {
+      const dow = date.getDay(); // 0=Dom, 1=Seg, ..., 6=Sab
+      const diff = dow === 0 ? -6 : 1 - dow;
+      return addDays(date, diff);
+    }
+
+    function getWeekTypeForDate(date) {
+      const monday = getMondayOfWeek(date);
+      const anchor = parseYMD(ANCHOR_S2_MONDAY);
+      const diffDays = Math.round((monday.getTime() - anchor.getTime()) / 86400000);
+      const diffWeeks = Math.round(diffDays / 7);
+      return ((diffWeeks % 2) + 2) % 2 === 0 ? 'S2' : 'S1';
+    }
+
+    function getWeekdayKey(date) {
+      const dow = date.getDay();
+      const found = WEEKDAYS.find(w => w.dow === dow);
+      return found ? found.key : null;
+    }
+
+    function formatFullDatePt(date) {
+      const dow = date.getDay();
+      const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      const dd = String(date.getDate()).padStart(2, '0');
+      return `${dayNames[dow]}, ${dd} de ${MONTHS_PT[date.getMonth()]}`;
+    }
+
+    function normalizeWorkday(ymd) {
+      const d = parseYMD(ymd);
+      const dow = d.getDay();
+      if (dow === 6) {
+        return { dateStr: formatYMD(addDays(d, 2)), wasWeekend: true, originalLabel: 'Sábado' };
+      }
+      if (dow === 0) {
+        return { dateStr: formatYMD(addDays(d, 1)), wasWeekend: true, originalLabel: 'Domingo' };
+      }
+      return { dateStr: ymd, wasWeekend: false, originalLabel: null };
+    }
+
+    function getTodayYMD() {
+      return formatYMD(new Date());
+    }
+
+    // =========================================================================
+    // ESTADO DA APLICAÇÃO
+    // =========================================================================
+    let PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
+    let activeTechnician = 'Derival';
+    let initialDay = normalizeWorkday(getTodayYMD());
+    let activeDate = initialDay.dateStr;
+    let weekendRedirect = initialDay.wasWeekend;
+    let calendarExpanded = false;
+    let viewMode = 'tech';
+
+    function isSheetConfigured() {
+      return APPS_SCRIPT_URL && APPS_SCRIPT_URL.startsWith('https://script.google.com/');
+    }
+
+    function setSyncStatus(type, message) {
+      const textEl = document.getElementById('sync-status-text');
+      const timeEl = document.getElementById('sync-last-update');
+      const icons = {
+        loading: '<i class="fa-solid fa-circle-notch fa-spin mr-1 text-appBrand"></i>',
+        ok: '<i class="fa-solid fa-cloud-check mr-1 text-appGreen"></i>',
+        warn: '<i class="fa-solid fa-triangle-exclamation mr-1 text-appYellow"></i>',
+        error: '<i class="fa-solid fa-cloud-slash mr-1 text-appRed"></i>'
+      };
+      textEl.innerHTML = `${icons[type] || ''} ${message}`;
+      if (type === 'ok') {
+        const now = new Date();
+        timeEl.innerText = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+    }
+
+    function loadCache() {
+      try {
+        const cached = localStorage.getItem('genial_pattern_cache_v4');
+        if (cached) PATTERN_DATA = JSON.parse(cached);
+      } catch (e) {}
+    }
+
+    async function syncFromSheet(manual = false) {
+      const icon = document.getElementById('sync-icon');
+      if (!isSheetConfigured()) {
+        setSyncStatus('warn', 'Planilha não configurada (usando escala local)');
+        return;
+      }
+
+      icon.classList.add('fa-spin');
+      setSyncStatus('loading', 'Sincronizando com Google Sheets...');
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
+        const json = await res.json();
+
+        if (json.status === 'ok' && Array.isArray(json.rows)) {
+          json.rows.forEach(row => {
+            const week = row.week;
+            const day = row.day;
+            const tech = row.tech;
+            if (PATTERN_DATA[tech] && PATTERN_DATA[tech][week] && day in PATTERN_DATA[tech][week]) {
+              PATTERN_DATA[tech][week][day] = row.clinic;
+            }
+          });
+          localStorage.setItem('genial_pattern_cache_v4', JSON.stringify(PATTERN_DATA));
+          setSyncStatus('ok', 'Rotação automática conectada à planilha');
+          if (viewMode === 'manager') buildManagerEditors();
+          else updateUI();
+        } else {
+          throw new Error('Resposta inválida da planilha');
+        }
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('error', manual ? 'Falha ao atualizar (modo offline)' : 'Sem conexão (usando último cache)');
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    async function pushPatternToSheet() {
+      const rows = [];
+      ['Derival', 'Gomes'].forEach(tech => {
+        ['S2', 'S1'].forEach(week => {
+          WEEKDAYS.forEach(w => {
+            rows.push({
+              week,
+              day: w.key,
+              tech,
+              clinic: PATTERN_DATA[tech][week][w.key]
+            });
+          });
+        });
+      });
+
+      localStorage.setItem('genial_pattern_cache_v4', JSON.stringify(PATTERN_DATA));
+
+      if (!isSheetConfigured()) {
+        alert('Escala salva apenas localmente. Configure a URL do Apps Script para sincronizar.');
+        return true;
+      }
+
+      const btn = document.getElementById('save-manager-btn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando na planilha...';
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ rows })
+        });
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message || 'Erro ao gravar');
+        setSyncStatus('ok', 'Planilha e HUB atualizados com sucesso');
+        return true;
+      } catch (err) {
+        console.error(err);
+        alert('Não foi possível salvar na planilha agora. Verifique sua conexão.');
+        return false;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    // =========================================================================
+    // MODO GESTOR COM SENHA (0912)
+    // =========================================================================
+    function toggleViewMode() {
+      if (viewMode === 'tech') openManagerAuthModal();
+      else exitManagerMode();
+    }
+
+    function openManagerAuthModal() {
+      const modal = document.getElementById('manager-auth-modal');
+      const input = document.getElementById('manager-password-input');
+      const err = document.getElementById('manager-auth-error');
+      input.value = '';
+      err.classList.add('hidden');
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeManagerAuthModal() {
+      document.getElementById('manager-auth-modal').classList.add('hidden');
+    }
+
+    function confirmManagerPassword() {
+      const input = document.getElementById('manager-password-input');
+      const err = document.getElementById('manager-auth-error');
+      if (input.value.trim() === MANAGER_PASSWORD) {
+        closeManagerAuthModal();
+        enterManagerMode();
+      } else {
+        err.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function enterManagerMode() {
+      viewMode = 'manager';
+      document.getElementById('tech-view-container').classList.add('hidden');
+      document.getElementById('manager-view-container').classList.remove('hidden');
+      document.getElementById('view-mode-text').innerText = 'Modo Técnico';
+      document.getElementById('view-mode-icon').className = 'fa-solid fa-users text-appGreen';
+      buildManagerEditors();
+    }
+
+    function exitManagerMode() {
+      viewMode = 'tech';
+      document.getElementById('manager-view-container').classList.add('hidden');
+      document.getElementById('tech-view-container').classList.remove('hidden');
+      document.getElementById('view-mode-text').innerText = 'Modo Gestor';
+      document.getElementById('view-mode-icon').className = 'fa-solid fa-user-gear text-appBrand';
+      updateUI();
+    }
+
+    function buildManagerEditors() {
+      const curDateObj = parseYMD(activeDate);
+      const curWeek = getWeekTypeForDate(curDateObj);
+      const curDayKey = getWeekdayKey(curDateObj);
+
+      ['Derival', 'Gomes'].forEach(tech => {
+        const key = tech.toLowerCase();
+        const accentText = tech === 'Derival' ? 'text-appBrand' : 'text-appGreen';
+        const accentBorder = tech === 'Derival' ? 'border-appBrand' : 'border-appGreen';
+
+        document.getElementById(`manager-${key}-s2`).innerHTML = WEEKDAYS.map(w =>
+          renderManagerRow(tech, 'S2', w, curWeek === 'S2' && curDayKey === w.key, accentText, accentBorder)
+        ).join('');
+
+        document.getElementById(`manager-${key}-s1-block`).innerHTML = WEEKDAYS.map(w =>
+          renderManagerRow(tech, 'S1', w, curWeek === 'S1' && curDayKey === w.key, accentText, accentBorder)
+        ).join('');
+      });
+    }
+
+    function renderManagerRow(tech, week, w, isTodayMatch, accentText, accentBorder) {
+      const currentVal = PATTERN_DATA[tech][week][w.key];
+      const options = CLINICS_LIST.map(c =>
+        `<option value="${c}" ${c === currentVal ? 'selected' : ''}>${c}</option>`
+      ).join('');
+
+      return `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs ${isTodayMatch ? accentText + ' font-bold' : 'text-appMuted'} font-mono">${w.label} (${week})</span>
+          <select id="edit-${tech.toLowerCase()}-${week}-${w.key}" class="bg-appSurface border ${isTodayMatch ? accentBorder + ' font-bold' : 'border-appBorder'} rounded-lg text-xs p-1.5 text-appText focus:outline-none focus:border-appBrand w-48">
+            ${options}
+          </select>
+        </div>
+      `;
+    }
+
+    function toggleManagerS1(tech) {
+      document.getElementById(`manager-${tech}-s1-block`).classList.toggle('hidden');
+    }
+
+    async function saveManagerEdits() {
+      ['Derival', 'Gomes'].forEach(tech => {
+        ['S2', 'S1'].forEach(week => {
+          WEEKDAYS.forEach(w => {
+            const el = document.getElementById(`edit-${tech.toLowerCase()}-${week}-${w.key}`);
+            if (el) PATTERN_DATA[tech][week][w.key] = el.value;
+          });
+        });
+      });
+
+      const ok = await pushPatternToSheet();
+      if (ok) {
+        alert('Escala salva na planilha! O HUB e os celulares dos técnicos já receberão a atualização.');
+        exitManagerMode();
+      }
+    }
+
+    async function resetManagerToDefault() {
+      if (!confirm('Restaurar o padrão original da escala na planilha?')) return;
+      PATTERN_DATA = JSON.parse(JSON.stringify(DEFAULT_PATTERN));
+      const ok = await pushPatternToSheet();
+      if (ok) {
+        alert('Escala original restaurada!');
+        buildManagerEditors();
+      }
+    }
+
+    // =========================================================================
+    // INTERFACE DO TÉCNICO
+    // =========================================================================
+    function selectTechnician(name) {
+      activeTechnician = name;
+      const tabDerival = document.getElementById('tab-derival');
+      const tabGomes = document.getElementById('tab-gomes');
+      const activeBanner = document.getElementById('active-user-banner');
+      const calendarIconBox = document.getElementById('calendar-icon-box');
+
+      if (name === 'Derival') {
+        tabDerival.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 bg-appBrand text-appText glow-active-purple border-2 border-transparent';
+        tabGomes.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 text-appMuted hover:text-appText border border-transparent';
+        activeBanner.className = 'text-xs font-black text-appBrand bg-appBrand/25 px-3 py-1 rounded-full border border-appBrand/50 uppercase tracking-widest';
+        activeBanner.innerHTML = '<i class="fa-solid fa-user-check mr-1.5"></i> ESCALA: DERIVAL';
+        calendarIconBox.className = 'w-12 h-12 rounded-xl bg-appBrand/20 border border-appBrand/40 flex flex-col items-center justify-center text-appBrand shrink-0';
+      } else {
+        tabGomes.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 bg-appGreen text-appText glow-active-green border-2 border-transparent';
+        tabDerival.className = 'flex-1 py-4 rounded-xl text-base font-extrabold tracking-wide transition-all duration-300 flex flex-col items-center justify-center gap-1 text-appMuted hover:text-appText border border-transparent';
+        activeBanner.className = 'text-xs font-black text-appGreen bg-appGreen/20 px-3 py-1 rounded-full border border-appGreen/30 uppercase tracking-widest';
+        activeBanner.innerHTML = '<i class="fa-solid fa-user-check mr-1.5"></i> ESCALA: GOMES';
+        calendarIconBox.className = 'w-12 h-12 rounded-xl bg-appGreen/20 border border-appGreen/40 flex flex-col items-center justify-center text-appGreen shrink-0';
+      }
+
+      updateUI();
+    }
+
+    function toggleCalendar() {
+      calendarExpanded = !calendarExpanded;
+      const content = document.getElementById('collapsed-calendar-content');
+      const arrow = document.getElementById('calendar-arrow');
+      content.classList.toggle('hidden', !calendarExpanded);
+      arrow.className = calendarExpanded
+        ? 'fa-solid fa-chevron-up text-[10px] text-appMuted'
+        : 'fa-solid fa-chevron-down text-[10px] text-appMuted';
+    }
+
+    function toggleSettingsModal() {
+      document.getElementById('settings-modal').classList.toggle('hidden');
+    }
+
+    function changeSimulatedDate(dateString) {
+      if (!dateString) return;
+      const norm = normalizeWorkday(dateString);
+      activeDate = norm.dateStr;
+      weekendRedirect = norm.wasWeekend;
+      updateUI();
+    }
+
+    function resetToToday() {
+      changeSimulatedDate(getTodayYMD());
+    }
+
+    function updateUI() {
+      const dateObj = parseYMD(activeDate);
+      const weekType = getWeekTypeForDate(dateObj);
+      const dayKey = getWeekdayKey(dateObj) || 'Seg';
+      const techInfo = PATTERN_DATA[activeTechnician];
+      const clinicName = techInfo[weekType][dayKey];
+
+      document.getElementById('date-simulator-input').value = activeDate;
+      document.getElementById('date-badge').innerText = formatFullDatePt(dateObj);
+      document.getElementById('calendar-week-indicator').innerText = `Semana ${weekType}`;
+      document.getElementById('calendar-week-indicator-badge').innerText = `Semana ${weekType}`;
+      document.getElementById('workday-label').innerText = weekendRedirect ? 'PRÓXIMO DIA ÚTIL' : 'DIA DE TRABALHO';
+      document.getElementById('weekend-notice').classList.toggle('hidden', !weekendRedirect);
+
+      const destinationTitle = document.getElementById('destination-title');
+      const shiftHoursBadge = document.getElementById('shift-hours-badge');
+      const unitInfoBlock = document.getElementById('unit-info-block');
+      const flexDayBlock = document.getElementById('flex-day-block');
+
+      shiftHoursBadge.innerHTML = `<i class="fa-regular fa-clock text-appBrand mr-1.5"></i> Horário: ${techInfo.shift_hours}`;
+
+      if (clinicName === 'Dia flex') {
+        destinationTitle.innerHTML = 'Dia Flexível <i class="fa-regular fa-face-smile text-appGreen ml-1.5"></i>';
+        unitInfoBlock.classList.add('hidden');
+        flexDayBlock.classList.remove('hidden');
+      } else {
+        destinationTitle.innerText = clinicName;
+        unitInfoBlock.classList.remove('hidden');
+        flexDayBlock.classList.add('hidden');
+
+        const meta = CLINIC_METADATA[clinicName] || {
+          address: 'Endereço indisponível',
+          access: 'Consulte o analista de Facilities para diretrizes de acesso.'
+        };
+
+        document.getElementById('clinic-address').innerText = meta.address;
+        document.getElementById('clinic-access').innerText = meta.access;
+
+        const encoded = encodeURIComponent(meta.address);
+        document.getElementById('waze-btn').href = `https://waze.com/ul?q=${encoded}&navigate=yes`;
+        document.getElementById('maps-btn').href = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+      }
+
+      renderCalendarWeeks(dateObj);
+    }
+
+    function renderCalendarWeeks(referenceDateObj) {
+      const techInfo = PATTERN_DATA[activeTechnician];
+      const activeBorderColor = activeTechnician === 'Derival' ? 'border-appBrand bg-appBrand/25' : 'border-appGreen bg-appGreen/20';
+      const activeLabelColor = activeTechnician === 'Derival' ? 'text-appBrand' : 'text-appGreen';
+
+      const monday1 = getMondayOfWeek(referenceDateObj);
+      const friday1 = addDays(monday1, 4);
+      const weekType1 = getWeekTypeForDate(monday1);
+
+      const monday2 = addDays(monday1, 7);
+      const friday2 = addDays(monday2, 4);
+      const weekType2 = getWeekTypeForDate(monday2);
+
+      const weekNum = (wt) => wt === 'S2' ? 'Semana 2 (S2)' : 'Semana 1 (S1)';
+      document.getElementById('week1-title').innerText = `${weekNum(weekType1)} · ${formatDDMM(monday1)} - ${formatDDMM(friday1)}`;
+      document.getElementById('week2-title').innerText = `${weekNum(weekType2)} · ${formatDDMM(monday2)} - ${formatDDMM(friday2)}`;
+
+      const buildGrid = (mondayDate, weekType) => WEEKDAYS.map((w, idx) => {
+        const d = addDays(mondayDate, idx);
+        const dateStr = formatYMD(d);
+        const clinic = techInfo[weekType][w.key];
+        const isCurrent = activeDate === dateStr;
+        const activeClass = isCurrent
+          ? `p-2 rounded-xl border-2 ${activeBorderColor} font-black shadow-lg scale-105 transition-all cursor-pointer`
+          : 'p-2 rounded-xl bg-appSurface hover:bg-appCard border border-appBorder/50 cursor-pointer transition-all';
+        const labelClass = isCurrent ? `${activeLabelColor} font-black` : 'text-appMuted';
+
+        return `
+          <div onclick="changeSimulatedDate('${dateStr}')" class="${activeClass}">
+            <span class="text-[9px] ${labelClass} block uppercase">${w.key} ${String(d.getDate()).padStart(2,'0')}</span>
+            <span class="text-[11px] text-appText font-bold block truncate">${getClinicShortName(clinic)}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('week1-days-grid').innerHTML = buildGrid(monday1, weekType1);
+      document.getElementById('week2-days-grid').innerHTML = buildGrid(monday2, weekType2);
+    }
+
+    function getClinicShortName(fullName) {
+      if (fullName === 'Dia flex') return 'Flex';
+      if (fullName.includes('Pinheiros')) return 'Pinheiros';
+      if (fullName.includes('Santana')) return 'Santana';
+      if (fullName.includes('Morumbi')) return 'Morumbi';
+      if (fullName.includes('Paraíso')) return 'Paraíso';
+      if (fullName.includes('Alphaville')) return 'Alpha';
+      if (fullName.includes('Anália Franco')) return 'Anália';
+      return fullName;
+    }
+
+    function copyAddress() {
+      const addressText = document.getElementById('clinic-address').innerText;
+      navigator.clipboard.writeText(addressText).then(() => {
+        alert('Endereço copiado para a área de transferência!');
+      }).catch(err => console.error('Erro ao copiar:', err));
+    }
+
+    window.addEventListener('load', () => {
+      loadCache();
+      updateUI();
+      syncFromSheet(false);
+    });
+  </script>
+</body>
+</html>
