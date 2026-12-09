@@ -167,7 +167,17 @@ footer{padding:24px 0 0;border-top:1px solid var(--b1);display:flex;align-items:
           <div style="font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--td);margin-bottom:6px;">Calendário</div>
           <div id="quarterCalendar" style="display:flex;flex-direction:column;gap:2px;"></div>
         </div>
-        <div class="wf"><div style="display:flex;align-items:center;gap:5px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Derival · Gomes</div></div>
+        <div class="wf">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Derival · Gomes</span>
+            <span id="escalaSyncStatus" style="font-size:10px;color:var(--tm);margin-left:4px;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button onclick="loadEscalaFromSheet(true)" title="Atualizar da planilha" style="background:var(--s2);border:1px solid var(--b1);color:var(--tm);border-radius:7px;padding:3px 8px;font-size:10px;font-weight:600;cursor:pointer;font-family:inherit;">🔄</button>
+            <button onclick="abrirEscalaModal()" style="background:rgba(110,105,173,.16);border:1px solid rgba(110,105,173,.35);color:var(--v1);border-radius:7px;padding:3px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;">✏️ Editar escala</button>
+          </div>
+        </div>
       </div>
       <div class="card cw" id="prevCard">
         <div class="wh"><div class="wi io">🔧</div><div><div class="wt">Manutenções Preventivas</div><div class="ws">Serviços recorrentes · <span id="prevLastUpdate" style="color:var(--td);"></span></div></div></div>
@@ -345,6 +355,27 @@ footer{padding:24px 0 0;border-top:1px solid var(--b1);display:flex;align-items:
     </div>
   </div>
 
+  <div id="escalaModal" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:20px;">
+    <div id="escalaBackdrop" onclick="fecharEscalaModal()" style="position:absolute;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;"></div>
+    <div style="position:relative;z-index:1;background:var(--s1);border:1px solid rgba(110,105,173,.3);border-radius:20px;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.6);animation:modalIn .2s cubic-bezier(.4,0,.2,1);">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--b1);flex-shrink:0;">
+        <div>
+          <div style="font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--tx);">Editar Escala de Técnicos</div>
+          <div style="font-size:11px;color:var(--tm);margin-top:3px;">Sincronizado em tempo real com a planilha e o celular de Derival e Gomes</div>
+        </div>
+        <button onclick="fecharEscalaModal()" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--b1);background:var(--s3);color:var(--tx);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:inherit;">✕</button>
+      </div>
+      <div id="escalaModalBody" style="overflow-y:auto;padding:18px 24px;flex:1;display:flex;flex-direction:column;gap:16px;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 24px;border-top:1px solid var(--b1);background:var(--s0);border-radius:0 0 20px 20px;flex-shrink:0;">
+        <a href="https://docs.google.com/spreadsheets/d/1dtHIamz6iZxqgYqtESlmG3EdIahhd5mWFoASxb-f6ZQ/edit" target="_blank" style="font-size:11px;color:var(--t1);text-decoration:none;font-weight:600;">📊 Abrir Planilha ↗</a>
+        <div style="display:flex;gap:8px;">
+          <button onclick="fecharEscalaModal()" style="padding:8px 14px;border-radius:10px;border:1px solid var(--b1);background:var(--s2);color:var(--tm);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Cancelar</button>
+          <button id="escalaSaveBtn" onclick="salvarEscalaNaPlanilha()" style="padding:8px 18px;border-radius:10px;border:none;background:var(--v);color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">💾 Salvar na Planilha</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 <script>
 // ── RELÓGIO ──────────────────────────────────────────────────
@@ -357,33 +388,56 @@ function updateClock(){
 updateClock();
 setInterval(updateClock,1000);
 
-// ── ESCALA DE TÉCNICOS ───────────────────────────────────────
-const SCHEDULE={
-  1:{romario:{horario:'07h–16h48',dias:['CG Morumbi','CG Anália Franco / Tatuapé','CG Santana','CG Paraíso','Dia flex']},roger:{horario:'13h–22h48',dias:['CG Morumbi','CG Anália Franco / Tatuapé','CG Pinheiros','CG Morumbi','CG Alphaville']}},
+// ── ESCALA DE TÉCNICOS (SINCRONIZADA COM GOOGLE SHEETS) ──────
+const ESCALA_GAS_URL = 'https://script.google.com/macros/s/AKfycbwLglYf-sMyFgBfrDTu7pjjMnwdCQYFTfDEz9palMAgal_k2XYULsDbbXr7j5dektDN/exec';
+const ESCALA_ANCHOR_S2 = new Date(2026, 11, 7, 12, 0, 0); // 07/12/2026 = Segunda-feira S2
+const ESCALA_CLINICS = [
+  'CG Pinheiros',
+  'CG Santana',
+  'CG Morumbi',
+  'CG Paraíso',
+  'CG Alphaville',
+  'CG Anália Franco / Tatuapé',
+  'Dia flex'
+];
+
+const DEFAULT_SCHEDULE = {
+  1:{romario:{horario:'07h–16h48',dias:['CG Paraíso','CG Santana','CG Morumbi','CG Anália Franco / Tatuapé','Dia flex']},roger:{horario:'13h–22h48',dias:['CG Alphaville','CG Morumbi','CG Pinheiros','CG Morumbi','CG Anália Franco / Tatuapé']}},
   2:{romario:{horario:'07h–16h48',dias:['CG Morumbi','CG Anália Franco / Tatuapé','CG Pinheiros','CG Morumbi','CG Alphaville']},roger:{horario:'13h–22h48',dias:['CG Morumbi','CG Anália Franco / Tatuapé','CG Santana','CG Paraíso','Dia flex']}}
 };
+
+let SCHEDULE = (function(){
+  try {
+    const cached = localStorage.getItem('hub_escala_cache_v4');
+    if (cached) return JSON.parse(cached);
+  } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+})();
+
 const DAYS_SHORT=['Seg','Ter','Qua','Qui','Sex'];
 const MONTH_NAMES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
 function getWeeksOfMonth(year,month){
-  const weeks=[];let d=new Date(year,month,1);
-  while(d.getDay()!==1) d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
+  const weeks=[];let d=new Date(year,month,1,12,0,0);
+  while(d.getDay()!==1) d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,12,0,0);
   while(d.getMonth()===month){
-    const mon=new Date(d);const fri=new Date(d.getFullYear(),d.getMonth(),d.getDate()+4);
+    const mon=new Date(d);const fri=new Date(d.getFullYear(),d.getMonth(),d.getDate()+4,12,0,0);
     const type=weekType(mon);weeks.push({mon,fri,type});
-    d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7);
+    d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7,12,0,0);
   }
   return weeks;
 }
 function getMonday(d){
-  const copy=new Date(d);const day=copy.getDay();
+  const copy=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12,0,0);
+  const day=copy.getDay();
   const diff=copy.getDate()-day+(day===0?-6:1);
   return new Date(copy.setDate(diff));
 }
 function weekType(monday){
-  const MUDANCA=new Date(2026,3,6);
-  if(monday>=MUDANCA) return monday.getDate()%2===0?1:2;
-  return monday.getDate()%2!==0?1:2;
+  const mon=getMonday(monday);
+  const diffDays=Math.round((mon.getTime()-ESCALA_ANCHOR_S2.getTime())/86400000);
+  const diffWeeks=Math.round(diffDays/7);
+  return ((diffWeeks%2)+2)%2===0?2:1;
 }
 function fmt(d){return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');}
 
@@ -400,7 +454,6 @@ function buildWeekDetail(wtype, monday){
     html+='<span style="font-size:10px;color:var(--tm)">'+info.horario+'</span></div><div style="display:grid;gap:2px;">';
     info.dias.forEach((local,i)=>{
       const isFlex=local==='Dia flex';
-      // Calcular a data do dia (segunda = +0, terça = +1, ..., sexta = +4)
       let dataStr='';
       if(monday){
         const d=new Date(monday.getTime()+i*86400000);
@@ -436,6 +489,7 @@ function initSchedule(){
     }
   }
   const sched=document.getElementById('currentWeekSchedule');
+  sched.innerHTML='';
   const s=SCHEDULE[wtype];const isWeekday=todayIdx>=0&&todayIdx<=4;
   const DAYS_PT=['Segunda','Terça','Quarta','Quinta','Sexta'];const MONTHS_PT=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const dataHoje=(isWeekday?DAYS_PT[todayIdx]:'Hoje')+', '+String(today.getDate()).padStart(2,'0')+'/'+MONTHS_PT[today.getMonth()];
@@ -454,12 +508,7 @@ function initSchedule(){
     sched.innerHTML='<div style="font-size:12px;color:var(--tm);text-align:center;padding:4px 0">Fim de semana 🏖️</div>';
   }
   const cal=document.getElementById('quarterCalendar');
-  if(today.getFullYear()===2026&&today.getMonth()===3){
-    const banner=document.createElement('div');
-    banner.style.cssText='font-size:10px;font-weight:600;color:var(--yellow);background:rgba(255,184,48,.08);border:1px solid rgba(255,184,48,.2);border-radius:7px;padding:5px 8px;margin-bottom:6px;line-height:1.5;';
-    banner.innerHTML='⚠️ <b>Mudança a partir de 06/04:</b> Seg PAR → S1 · Seg ÍMPAR → S2';
-    cal.appendChild(banner);
-  }
+  cal.innerHTML='';
   const weeks=getWeeksOfMonth(today.getFullYear(),today.getMonth());
   const monthLabel=document.createElement('div');
   monthLabel.style.cssText='font-size:10px;font-weight:700;color:var(--td);margin-bottom:4px;';
@@ -495,7 +544,111 @@ function initSchedule(){
     wrapper.classList.add('week-wrapper');wrapper.appendChild(row);wrapper.appendChild(detail);cal.appendChild(wrapper);
   });
 }
+
+async function loadEscalaFromSheet(manual){
+  const st=document.getElementById('escalaSyncStatus');
+  if(st) st.textContent='· sincronizando...';
+  try{
+    const res=await fetch(ESCALA_GAS_URL+'?t='+Date.now());
+    const json=await res.json();
+    if(json.status==='ok' && Array.isArray(json.rows)){
+      json.rows.forEach(r=>{
+        const wNum = r.week==='S1' ? 1 : r.week==='S2' ? 2 : null;
+        const techKey = r.tech==='Derival' ? 'romario' : r.tech==='Gomes' ? 'roger' : null;
+        const dayIdx = DAYS_SHORT.indexOf(r.day);
+        if(wNum && techKey && dayIdx!==-1){
+          SCHEDULE[wNum][techKey].dias[dayIdx]=r.clinic;
+        }
+      });
+      try{ localStorage.setItem('hub_escala_cache_v4', JSON.stringify(SCHEDULE)); }catch(e){}
+      initSchedule();
+      const now=new Date();
+      if(st) st.innerHTML='<span style="color:var(--green);">· sincronizado '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'</span>';
+    } else {
+      throw new Error('Resposta inválida');
+    }
+  }catch(e){
+    console.warn('Escala Sheets erro:',e);
+    if(st) st.innerHTML='<span style="color:var(--yellow);">· offline (cache)</span>';
+    if(manual) alert('Não foi possível atualizar da planilha agora.');
+  }
+}
+
+function abrirEscalaModal(){
+  const body=document.getElementById('escalaModalBody');
+  const buildBlock=(wNum, label, badgeColor)=>{
+    let rowsHtml='';
+    DAYS_SHORT.forEach((dia, idx)=>{
+      const opts=(val)=>ESCALA_CLINICS.map(c=>'<option value="'+c+'"'+(c===val?' selected':'')+'>'+c+'</option>').join('');
+      const selStyle='background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:8px;padding:6px 8px;font-size:11px;font-family:inherit;width:100%;outline:none;';
+      rowsHtml+='<div style="display:grid;grid-template-columns:46px 1fr 1fr;gap:8px;align-items:center;">'
+        +'<span style="font-size:11px;font-weight:700;color:var(--tm);">'+dia+'</span>'
+        +'<select id="esc-edit-'+wNum+'-romario-'+idx+'" style="'+selStyle+'">'+opts(SCHEDULE[wNum].romario.dias[idx])+'</select>'
+        +'<select id="esc-edit-'+wNum+'-roger-'+idx+'" style="'+selStyle+'">'+opts(SCHEDULE[wNum].roger.dias[idx])+'</select>'
+        +'</div>';
+    });
+    return '<div style="background:rgba(255,255,255,.02);border:1px solid var(--b1);border-radius:12px;padding:14px;">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
+        +'<span style="font-size:12px;font-weight:800;color:'+badgeColor+';">'+label+'</span>'
+        +'<span style="font-size:10px;color:var(--td);">Derival (esq.) · Gomes (dir.)</span>'
+      +'</div>'
+      +'<div style="display:grid;gap:7px;">'+rowsHtml+'</div>'
+      +'</div>';
+  };
+  body.innerHTML=buildBlock(2,'Semana 2 (S2)','var(--t1)')+buildBlock(1,'Semana 1 (S1)','var(--v1)');
+  document.getElementById('escalaModal').style.display='flex';
+  document.body.style.overflow='hidden';
+}
+
+function fecharEscalaModal(){
+  document.getElementById('escalaModal').style.display='none';
+  document.body.style.overflow='';
+}
+
+async function salvarEscalaNaPlanilha(){
+  const btn=document.getElementById('escalaSaveBtn');
+  const orig=btn.textContent;
+  btn.disabled=true;
+  btn.textContent='⏳ Salvando...';
+
+  const rows=[];
+  [2,1].forEach(wNum=>{
+    const wStr='S'+wNum;
+    DAYS_SHORT.forEach((dia,idx)=>{
+      const dVal=document.getElementById('esc-edit-'+wNum+'-romario-'+idx).value;
+      const gVal=document.getElementById('esc-edit-'+wNum+'-roger-'+idx).value;
+      SCHEDULE[wNum].romario.dias[idx]=dVal;
+      SCHEDULE[wNum].roger.dias[idx]=gVal;
+      rows.push({week:wStr,day:dia,tech:'Derival',clinic:dVal});
+      rows.push({week:wStr,day:dia,tech:'Gomes',clinic:gVal});
+    });
+  });
+
+  try{ localStorage.setItem('hub_escala_cache_v4', JSON.stringify(SCHEDULE)); }catch(e){}
+  initSchedule();
+
+  try{
+    const res=await fetch(ESCALA_GAS_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({rows})
+    });
+    const json=await res.json();
+    if(json.status!=='ok') throw new Error(json.message||'Erro ao gravar');
+    const now=new Date();
+    const st=document.getElementById('escalaSyncStatus');
+    if(st) st.innerHTML='<span style="color:var(--green);">· salvo '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+'</span>';
+    fecharEscalaModal();
+  }catch(e){
+    alert('Erro ao salvar na planilha: '+e.message);
+  }finally{
+    btn.disabled=false;
+    btn.textContent=orig;
+  }
+}
+
 initSchedule();
+loadEscalaFromSheet(false);
 
 // ── MANUTENÇÕES PREVENTIVAS ──────────────────────────────────
 function loadPreventivas() {
@@ -970,7 +1123,7 @@ function loadFeriados(){
   if(cgBd) cgBd.addEventListener('click',fecharCGModal);
   const cgBtn=document.getElementById('cgCloseBtn');
   if(cgBtn) cgBtn.addEventListener('click',fecharCGModal);
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharCGModal();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){fecharCGModal();fecharEscalaModal();}});
 })();
 
 
