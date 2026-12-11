@@ -116,7 +116,21 @@
     </div>
 
     <!-- CONTENT: TECHNICIAN VIEW (Default) -->
-    <div id="tech-view-container" class="flex-1 p-4 space-y-4 overflow-y-auto no-scrollbar">
+    <div id="tech-view-container" class="relative flex-1 p-4 space-y-4 overflow-y-auto no-scrollbar">
+
+      <!-- SYNC / LOADING OVERLAY -->
+      <div id="sync-loading-overlay" class="fixed inset-0 z-40 bg-appBg/80 backdrop-blur-[3px] flex items-center justify-center p-5 transition-opacity duration-200">
+        <div class="w-full max-w-[320px] bg-appCard border-2 border-appBrand/60 rounded-2xl p-6 text-center space-y-3 shadow-2xl">
+          <div class="w-12 h-12 rounded-2xl bg-appBrand/20 border border-appBrand/40 flex items-center justify-center mx-auto text-appBrand">
+            <i class="fa-solid fa-circle-notch fa-spin text-xl"></i>
+          </div>
+          <div class="space-y-1">
+            <h3 class="text-base font-black text-appText tracking-tight">Atualizando escala...</h3>
+            <p id="sync-overlay-sub" class="text-xs font-semibold text-appYellow">Aguarde, buscando alterações e endereços</p>
+          </div>
+          <p class="text-[10px] text-appMuted leading-relaxed">A tela será liberada assim que a sincronização terminar.</p>
+        </div>
+      </div>
 
       <div class="text-center">
         <p class="text-[10px] text-appMuted uppercase tracking-wider font-bold">Toque no seu nome para ver seu destino:</p>
@@ -601,26 +615,39 @@
       return false;
     }
 
+    function setSyncOverlay(visible, subtitleText) {
+      const ov = document.getElementById('sync-loading-overlay');
+      const sub = document.getElementById('sync-overlay-sub');
+      if (sub && subtitleText) sub.innerText = subtitleText;
+      if (ov) {
+        ov.classList.toggle('hidden', !visible);
+      }
+    }
+
     async function syncAll(manual = false) {
       const icon = document.getElementById('sync-icon');
       icon.classList.add('fa-spin');
-      setSyncStatus('loading', 'Sincronizando escala e endereços...');
+      setSyncStatus('loading', 'Atualizando... Aguarde.');
+      setSyncOverlay(true, manual ? 'Atualizando escala e endereços... Aguarde.' : 'Sincronizando escala do dia... Aguarde.');
 
-      const [escalaOk, cgOk] = await Promise.all([
-        syncFromSheet(manual),
-        loadCGInfoFromSheet()
-      ]);
+      try {
+        const [escalaOk, cgOk] = await Promise.all([
+          syncFromSheet(manual),
+          loadCGInfoFromSheet()
+        ]);
 
-      icon.classList.remove('fa-spin');
-
-      if (escalaOk && cgOk) {
-        setSyncStatus('ok', 'Escala e endereços sincronizados');
-      } else if (cgOk && !escalaOk) {
-        setSyncStatus('warn', 'Endereços reais OK · Escala offline (cache)');
-      } else if (escalaOk && !cgOk) {
-        setSyncStatus('warn', 'Escala OK · Endereços em cache');
-      } else {
-        setSyncStatus('error', manual ? 'Falha ao atualizar (modo offline)' : 'Modo offline (usando cache)');
+        if (escalaOk && cgOk) {
+          setSyncStatus('ok', 'Escala e endereços sincronizados');
+        } else if (cgOk && !escalaOk) {
+          setSyncStatus('warn', 'Endereços reais OK · Escala offline (cache)');
+        } else if (escalaOk && !cgOk) {
+          setSyncStatus('warn', 'Escala OK · Endereços em cache');
+        } else {
+          setSyncStatus('error', manual ? 'Falha ao atualizar (modo offline)' : 'Modo offline (usando cache)');
+        }
+      } finally {
+        icon.classList.remove('fa-spin');
+        setSyncOverlay(false);
       }
     }
 
@@ -1134,6 +1161,7 @@
     }
 
     window.addEventListener('load', () => {
+      setSyncOverlay(true, 'Sincronizando escala do dia... Aguarde.');
       loadCaches();
       updateUI();
       syncAll(false);
